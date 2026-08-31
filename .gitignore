@@ -39,7 +39,7 @@ next-env.d.ts
 *.sqlite
 *.sqlite3
 
-# --- env files (secrets — RAPIDAPI_KEY etc.) ---
+# --- env files (secrets: RAPIDAPI_KEY etc.) ---
 .env*
 
 # --- misc ---

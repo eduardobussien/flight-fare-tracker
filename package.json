@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "db:seed": "tsx scripts/seed.ts",
-    "fetch:mock": "tsx scripts/fetchMock.ts"
+    "fetch:mock": "tsx scripts/fetchMock.ts",
+    "test": "node --import tsx --test tests/oneworld.test.ts tests/flightProvider.test.ts"
   },
   "dependencies": {
     "better-sqlite3": "^13.0.3",

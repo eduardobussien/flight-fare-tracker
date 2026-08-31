@@ -1,9 +1,9 @@
 /**
- * Seed data — origins, destinations, and airport metadata.
+ * Seed data - origins, destinations, and airport metadata.
  *
  * Destinations and routes are stored as *data*, not hardcoded logic (bible §5),
  * so this file is the one place to edit what gets tracked. Drive times/coords
- * are approximate seed values — verify before relying on them for the
+ * are approximate seed values - verify before relying on them for the
  * "true cost" stretch feature.
  */
 import type { Airport } from "./types";
@@ -13,7 +13,7 @@ export const ORIGIN_CODES = ["CDC", "SGU", "SLC", "LAS"] as const;
 
 /**
  * Destination airports to track. Start with the Canary Islands (bible §5);
- * add more here as data — no code changes needed elsewhere.
+ * add more here as data - no code changes needed elsewhere.
  */
 export const DESTINATION_CODES = ["LPA", "TFN"] as const;
 
@@ -42,14 +42,14 @@ export const AIRPORTS: Airport[] = [
     name: "Salt Lake City Intl",
     lat: 40.788,
     lng: -111.978,
-    driveMinutesFromCdc: 225, // ~3.5–4 hr
+    driveMinutesFromCdc: 225, // ~3.5 to 4 hr
   },
   {
     code: "LAS",
     name: "Harry Reid Intl (Las Vegas)",
     lat: 36.08,
     lng: -115.152,
-    driveMinutesFromCdc: 165, // ~2.5–3 hr
+    driveMinutesFromCdc: 165, // ~2.5 to 3 hr
   },
   // Destinations (no drive-from-CDC relevance)
   {

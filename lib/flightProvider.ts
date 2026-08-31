@@ -4,7 +4,7 @@
  * ALL provider access goes through this one module (bible §4/§12). It exposes
  * app-shaped functions that return normalized `Fare[]`; the rest of the app
  * never sees raw API JSON. When the real provider (Skyscanner via RapidAPI) is
- * wired up in Phase 1, only this file changes — swap `MOCK_MODE` off and fill in
+ * wired up in Phase 1, only this file changes - swap `MOCK_MODE` off and fill in
  * `searchFaresLive`. The signatures stay identical.
  *
  * PHASE 0: returns deterministic MOCK data. No network calls, no API key used.
@@ -21,17 +21,17 @@ const MOCK_MODE = process.env.FLIGHT_PROVIDER_MODE !== "live";
 /**
  * A small, realistic-ish pool of carriers per region so mock fares look
  * plausible and exercise the oneworld flag both ways. Codes are IATA airline
- * codes; some are oneworld (AA/BA/IB/AY/QR…), some are not (DL/UA/WN/U2…).
+ * codes; some are oneworld (AA/BA/IB/AY/QR etc.), some are not (DL/UA/WN/U2).
  */
 const CARRIER_POOL = [
-  { marketing: "IB", operating: "IB" }, // Iberia — oneworld
-  { marketing: "BA", operating: "IB" }, // BA marketed, IB operated — oneworld
-  { marketing: "AA", operating: "AA" }, // American — oneworld
-  { marketing: "AY", operating: "AY" }, // Finnair — oneworld
-  { marketing: "DL", operating: "DL" }, // Delta — not oneworld
-  { marketing: "UA", operating: "UA" }, // United — not oneworld
-  { marketing: "WN", operating: "WN" }, // Southwest — not oneworld
-  { marketing: "U2", operating: "U2" }, // easyJet — not oneworld
+  { marketing: "IB", operating: "IB" }, // Iberia - oneworld
+  { marketing: "BA", operating: "IB" }, // BA marketed, IB operated - oneworld
+  { marketing: "AA", operating: "AA" }, // American - oneworld
+  { marketing: "AY", operating: "AY" }, // Finnair - oneworld
+  { marketing: "DL", operating: "DL" }, // Delta - not oneworld
+  { marketing: "UA", operating: "UA" }, // United - not oneworld
+  { marketing: "WN", operating: "WN" }, // Southwest - not oneworld
+  { marketing: "U2", operating: "U2" }, // easyJet - not oneworld
 ];
 
 /** Deterministic pseudo-random in [0,1) from a string seed (stable mocks). */
@@ -79,7 +79,7 @@ function searchFaresMock(route: Route, dateRange: DateRange): FareInput[] {
 
     for (const idx of [pick1, pick2]) {
       const carrier = CARRIER_POOL[idx];
-      // Base price 220–780 seeded by route+date+carrier, rounded to the dollar.
+      // Base price 220 to 780 seeded by route+date+carrier, rounded to the dollar.
       const priceSeed = seededUnit(seedBase + carrier.marketing);
       const price = Math.round(220 + priceSeed * 560);
 

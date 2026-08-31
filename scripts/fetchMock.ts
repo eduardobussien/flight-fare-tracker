@@ -4,7 +4,7 @@
  *
  *   npm run fetch:mock
  *
- * This is the same logic the scheduled job will run in Phase 4 — kept in a
+ * This is the same logic the scheduled job will run in Phase 4 - kept in a
  * plain module so it's callable from both a script and a scheduler. Running it
  * on different days produces multiple timestamped rows per route (bible MVP
  * checkpoint #2), which is what makes price *trends* visible later.

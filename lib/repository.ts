@@ -1,5 +1,5 @@
 /**
- * The query layer — every read/write of routes, fares, and airports goes
+ * The query layer - every read/write of routes, fares, and airports goes
  * through here. The rest of the app calls these functions and speaks only in
  * the app's normalized shapes (`lib/types.ts`); no SQL leaks past this file.
  * A Postgres swap would reimplement this module against the new driver and

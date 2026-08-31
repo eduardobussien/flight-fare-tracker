@@ -1,7 +1,7 @@
 /**
  * The app's own normalized shapes.
  *
- * Everything past the provider boundary speaks in these types — the rest of the
+ * Everything past the provider boundary speaks in these types - the rest of the
  * app never sees raw API JSON (see the constraint in the project bible). Row
  * types mirror the SQLite columns; the `*Input` types are what we insert.
  */

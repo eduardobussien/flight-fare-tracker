@@ -1,7 +1,7 @@
 /**
  * SQLite connection + schema bootstrap.
  *
- * Server-side only — import this from Server Components, Route Handlers, or the
+ * Server-side only - import this from Server Components, Route Handlers, or the
  * CLI scripts, never from a Client Component. (It's deliberately free of a
  * `server-only` guard so the plain-Node seed/fetch scripts can import it too.)
  * One file holds the driver so a later swap to Postgres touches only here (plus

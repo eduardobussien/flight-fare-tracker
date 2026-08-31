@@ -3,7 +3,7 @@
  *
  *   npm run db:seed
  *
- * Idempotent — safe to run repeatedly. Upserts each origin×destination route
+ * Idempotent - safe to run repeatedly. Upserts each origin×destination route
  * and each airport. Does NOT insert fares (use `npm run fetch:mock` for that).
  */
 import { AIRPORTS, seedRoutePairs } from "../lib/seedData";

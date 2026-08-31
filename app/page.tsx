@@ -1,7 +1,7 @@
 /**
  * Phase 0 dashboard.
  *
- * A Server Component that reads straight from SQLite — no live API call on page
+ * A Server Component that reads straight from SQLite - no live API call on page
  * load (the DB is the cache). Its job in Phase 0 is simply to prove the DB
  * reads work end to end: it lists the seeded routes and, for each, the latest
  * mock fare it finds. The real calendar / trend / cheapest-now views arrive in
@@ -107,7 +107,7 @@ export default function Home() {
                         )}
                       </>
                     ) : (
-                      <span className="text-black/40 dark:text-white/40">—</span>
+                      <span className="text-black/40 dark:text-white/40"> - </span>
                     )}
                   </td>
                   <td className="px-4 py-3 text-black/60 dark:text-white/60">

@@ -3,11 +3,11 @@
  *
  * This is the single source of truth for the database shape. It mirrors the
  * data model in the project bible exactly. It is applied on startup by
- * `lib/db.ts` (idempotent — `CREATE TABLE IF NOT EXISTS`), so a fresh checkout
+ * `lib/db.ts` (idempotent - `CREATE TABLE IF NOT EXISTS`), so a fresh checkout
  * gets a working database with no separate migration step.
  *
  * Kept deliberately vendor-neutral (plain SQL, no SQLite-only column tricks)
- * so a later swap to Postgres stays trivial — only the driver in `db.ts`
+ * so a later swap to Postgres stays trivial - only the driver in `db.ts`
  * would change.
  */
 export const SCHEMA_SQL = /* sql */ `
