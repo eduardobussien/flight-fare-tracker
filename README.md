@@ -1,5 +1,7 @@
 # Flight Fare Tracker
 
+[![CI](https://github.com/eduardobussien/flight-fare-tracker/actions/workflows/ci.yml/badge.svg)](https://github.com/eduardobussien/flight-fare-tracker/actions/workflows/ci.yml)
+
 A personal web app that tracks flight fares across the airports near **Cedar City, Utah**, saves the history over time, and surfaces the best options. It also flags **oneworld** flights (the owner earns oneworld points via Iberia). It's both a genuine personal tool and a portfolio piece.
 
 Instead of scraping travel sites, a scheduled job calls an aggregator flight API for a fixed set of routes and writes every result to a local SQLite database. The dashboard reads from that accumulated history, so opening the app is instant and free, and price *trends* become visible over time.
