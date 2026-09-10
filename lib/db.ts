@@ -42,9 +42,26 @@ export function getDb(): Database.Database {
   db.pragma("foreign_keys = ON");
 
   db.exec(SCHEMA_SQL);
+  ensureAirportColumns(db);
 
   _db = db;
   return _db;
+}
+
+/**
+ * Lightweight, idempotent migration: add columns that post-date the original
+ * schema to a database created before them. `CREATE TABLE IF NOT EXISTS` won't
+ * alter an existing table, so a dev DB seeded in Phase 0 would otherwise lack
+ * `sky_id`/`entity_id`. Safe to run on every startup.
+ */
+function ensureAirportColumns(db: Database.Database): void {
+  const columns = new Set(
+    (db.prepare(`PRAGMA table_info(airports)`).all() as Array<{ name: string }>).map(
+      (c) => c.name,
+    ),
+  );
+  if (!columns.has("sky_id")) db.exec(`ALTER TABLE airports ADD COLUMN sky_id TEXT`);
+  if (!columns.has("entity_id")) db.exec(`ALTER TABLE airports ADD COLUMN entity_id TEXT`);
 }
 
 // --- Row <-> app-shape mappers -------------------------------------------
@@ -91,5 +108,7 @@ export function rowToAirport(r: AirportRow): Airport {
     lat: r.lat,
     lng: r.lng,
     driveMinutesFromCdc: r.drive_minutes_from_cdc,
+    skyId: r.sky_id,
+    entityId: r.entity_id,
   };
 }

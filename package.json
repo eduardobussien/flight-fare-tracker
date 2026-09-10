@@ -9,6 +9,7 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "db:seed": "tsx scripts/seed.ts",
+    "resolve:airports": "tsx scripts/resolveAirports.ts",
     "fetch:mock": "tsx scripts/fetchMock.ts",
     "test": "node --import tsx --test tests/oneworld.test.ts tests/flightProvider.test.ts"
   },

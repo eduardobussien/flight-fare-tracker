@@ -131,19 +131,23 @@ export function countFares(): number {
 export function upsertAirport(a: Airport): void {
   const db = getDb();
   db.prepare(
-    `INSERT INTO airports (code, name, lat, lng, drive_minutes_from_cdc)
-     VALUES (@code, @name, @lat, @lng, @drive_minutes_from_cdc)
+    `INSERT INTO airports (code, name, lat, lng, drive_minutes_from_cdc, sky_id, entity_id)
+     VALUES (@code, @name, @lat, @lng, @drive_minutes_from_cdc, @sky_id, @entity_id)
      ON CONFLICT(code) DO UPDATE SET
        name = excluded.name,
        lat = excluded.lat,
        lng = excluded.lng,
-       drive_minutes_from_cdc = excluded.drive_minutes_from_cdc`,
+       drive_minutes_from_cdc = excluded.drive_minutes_from_cdc,
+       sky_id = excluded.sky_id,
+       entity_id = excluded.entity_id`,
   ).run({
     code: a.code,
     name: a.name,
     lat: a.lat,
     lng: a.lng,
     drive_minutes_from_cdc: a.driveMinutesFromCdc,
+    sky_id: a.skyId,
+    entity_id: a.entityId,
   });
 }
 
@@ -152,4 +156,13 @@ export function getAirports(): Airport[] {
   return (db.prepare(`SELECT * FROM airports ORDER BY code`).all() as AirportRow[]).map(
     rowToAirport,
   );
+}
+
+/** A single airport by IATA code, or null. Used to look up its Sky Scrapper ids. */
+export function getAirportByCode(code: string): Airport | null {
+  const db = getDb();
+  const row = db.prepare(`SELECT * FROM airports WHERE code = ?`).get(code) as
+    | AirportRow
+    | undefined;
+  return row ? rowToAirport(row) : null;
 }
