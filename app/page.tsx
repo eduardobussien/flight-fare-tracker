@@ -1,14 +1,20 @@
 /**
- * Phase 0 dashboard.
+ * Phase 2 dashboard.
  *
- * A Server Component that reads straight from SQLite - no live API call on page
- * load (the DB is the cache). Its job in Phase 0 is simply to prove the DB
- * reads work end to end: it lists the seeded routes and, for each, the latest
- * mock fare it finds. The real calendar / trend / cheapest-now views arrive in
- * Phase 2.
+ * A Server Component that reads accumulated history straight from SQLite (the
+ * DB is the cache - no live API call on page load). It surfaces the three
+ * Phase 2 views over whatever fares are stored (mock today, real once a
+ * provider is wired): a "cheapest right now" highlight, per-route cheapest
+ * fares with the oneworld flag, and a fare calendar (cheapest by departure
+ * date). The price-trend chart is layered in next (2C).
  */
-import { getRoutes, getFaresForRoute, countFares } from "@/lib/repository";
-import { getAirports } from "@/lib/repository";
+import {
+  getRoutes,
+  getAirports,
+  getCheapestFareForRoute,
+  getLatestFaresForRoute,
+  countFares,
+} from "@/lib/repository";
 import { isMockMode } from "@/lib/flightProvider";
 import type { Fare } from "@/lib/types";
 
@@ -27,6 +33,31 @@ function fmtPrice(price: number, currency: string): string {
   }
 }
 
+/** "2026-11-09" → "Nov 9". Falls back to the raw string if unparseable. */
+function fmtDay(iso: string | null): string {
+  if (!iso) return "—";
+  const d = new Date(iso + "T00:00:00Z");
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+}
+
+/** Cheapest fare per departure date, from a route's latest fetch. */
+function calendarFromLatest(fares: Fare[]): Array<{ date: string; fare: Fare }> {
+  const byDate = new Map<string, Fare>();
+  for (const f of fares) {
+    if (!f.departureDate) continue;
+    const current = byDate.get(f.departureDate);
+    if (!current || f.price < current.price) byDate.set(f.departureDate, f);
+  }
+  return [...byDate.entries()]
+    .sort((a, b) => (a[0] < b[0] ? -1 : 1))
+    .map(([date, fare]) => ({ date, fare }));
+}
+
 export default function Home() {
   const routes = getRoutes();
   const airports = getAirports();
@@ -34,17 +65,25 @@ export default function Home() {
   const airportName = new Map(airports.map((a) => [a.code, a.name ?? a.code]));
 
   const rows = routes.map((route) => {
-    const fares = getFaresForRoute(route.id);
-    const latest: Fare | null = fares[0] ?? null; // getFaresForRoute is newest-first
-    const cheapest = fares.reduce<Fare | null>((min, f) => {
-      if (!min || f.price < min.price) return f;
-      return min;
-    }, null);
-    return { route, count: fares.length, latest, cheapest };
+    const cheapest = getCheapestFareForRoute(route.id);
+    const latest = getLatestFaresForRoute(route.id);
+    return {
+      route,
+      cheapest,
+      calendar: calendarFromLatest(latest),
+      latestFetchedAt: latest[0]?.fetchedAt ?? null,
+    };
   });
 
+  // The single best fare across every route right now (drives the hero).
+  const overall = rows
+    .filter((r) => r.cheapest)
+    .sort((a, b) => a.cheapest!.price - b.cheapest!.price)[0];
+
+  const hasFares = totalFares > 0;
+
   return (
-    <main className="mx-auto w-full max-w-4xl px-6 py-12">
+    <main className="mx-auto w-full max-w-5xl px-6 py-12">
       <header className="mb-8">
         <h1 className="text-3xl font-semibold tracking-tight">
           Flight Fare Tracker
@@ -57,75 +96,54 @@ export default function Home() {
         </p>
       </header>
 
-      <section className="mb-8 grid grid-cols-3 gap-4">
+      <section className="mb-8 grid grid-cols-2 gap-4 sm:grid-cols-4">
         <Stat label="Routes" value={routes.length} />
         <Stat label="Airports" value={airports.length} />
         <Stat label="Fare rows" value={totalFares} />
+        <Stat
+          label="Cheapest now"
+          value={
+            overall?.cheapest
+              ? fmtPrice(overall.cheapest.price, overall.cheapest.currency)
+              : "—"
+          }
+        />
       </section>
 
-      {routes.length === 0 ? (
+      {!hasFares ? (
         <EmptyState />
       ) : (
-        <div className="overflow-hidden rounded-xl border border-black/10 dark:border-white/15">
-          <table className="w-full text-sm">
-            <thead className="bg-black/[0.03] text-left dark:bg-white/[0.04]">
-              <tr>
-                <th className="px-4 py-3 font-medium">Route</th>
-                <th className="px-4 py-3 font-medium">Fares</th>
-                <th className="px-4 py-3 font-medium">Cheapest</th>
-                <th className="px-4 py-3 font-medium">Latest fetch</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map(({ route, count, latest, cheapest }) => (
-                <tr
-                  key={route.id}
-                  className="border-t border-black/5 dark:border-white/10"
-                >
-                  <td className="px-4 py-3">
-                    <span className="font-medium">
-                      {route.origin} → {route.destination}
-                    </span>
-                    <span className="ml-2 text-black/50 dark:text-white/50">
-                      {airportName.get(route.destination)}
-                    </span>
-                    {!route.active && (
-                      <span className="ml-2 rounded bg-black/10 px-1.5 py-0.5 text-xs dark:bg-white/10">
-                        inactive
-                      </span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3 tabular-nums">{count}</td>
-                  <td className="px-4 py-3 tabular-nums">
-                    {cheapest ? (
-                      <>
-                        {fmtPrice(cheapest.price, cheapest.currency)}
-                        {cheapest.isOneworld && (
-                          <span className="ml-2 rounded bg-blue-100 px-1.5 py-0.5 text-xs font-medium text-blue-800 dark:bg-blue-900/40 dark:text-blue-200">
-                            oneworld
-                          </span>
-                        )}
-                      </>
-                    ) : (
-                      <span className="text-black/40 dark:text-white/40"> - </span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3 text-black/60 dark:text-white/60">
-                    {latest
-                      ? new Date(latest.fetchedAt).toLocaleString()
-                      : "no fares yet"}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <>
+          {overall?.cheapest && (
+            <CheapestHero
+              origin={overall.route.origin}
+              destination={overall.route.destination}
+              destinationName={airportName.get(overall.route.destination) ?? ""}
+              fare={overall.cheapest}
+            />
+          )}
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            {rows.map(({ route, cheapest, calendar, latestFetchedAt }) => (
+              <RouteCard
+                key={route.id}
+                origin={route.origin}
+                destination={route.destination}
+                destinationName={airportName.get(route.destination) ?? ""}
+                active={route.active}
+                cheapest={cheapest}
+                calendar={calendar}
+                latestFetchedAt={latestFetchedAt}
+              />
+            ))}
+          </div>
+        </>
       )}
 
-      <p className="mt-6 text-xs text-black/50 dark:text-white/50">
-        Seed routes with <code className="font-mono">npm run db:seed</code>, then
-        write mock fares with{" "}
-        <code className="font-mono">npm run fetch:mock</code>. Health check at{" "}
+      <p className="mt-8 text-xs text-black/50 dark:text-white/50">
+        Seed routes with <code className="font-mono">npm run db:seed</code>, write
+        mock fares with <code className="font-mono">npm run fetch:mock</code>.
+        Health check at{" "}
         <a className="underline" href="/api/health">
           /api/health
         </a>
@@ -135,7 +153,7 @@ export default function Home() {
   );
 }
 
-function Stat({ label, value }: { label: string; value: number }) {
+function Stat({ label, value }: { label: string; value: number | string }) {
   return (
     <div className="rounded-xl border border-black/10 px-4 py-3 dark:border-white/15">
       <div className="text-2xl font-semibold tabular-nums">{value}</div>
@@ -144,10 +162,151 @@ function Stat({ label, value }: { label: string; value: number }) {
   );
 }
 
+function OneworldBadge() {
+  return (
+    <span className="rounded bg-blue-100 px-1.5 py-0.5 text-xs font-medium text-blue-800 dark:bg-blue-900/40 dark:text-blue-200">
+      oneworld
+    </span>
+  );
+}
+
+function CheapestHero({
+  origin,
+  destination,
+  destinationName,
+  fare,
+}: {
+  origin: string;
+  destination: string;
+  destinationName: string;
+  fare: Fare;
+}) {
+  return (
+    <section className="mb-8 overflow-hidden rounded-2xl border border-emerald-500/20 bg-emerald-50/60 p-6 dark:border-emerald-400/20 dark:bg-emerald-950/30">
+      <div className="text-xs font-medium uppercase tracking-wide text-emerald-700 dark:text-emerald-300">
+        Cheapest right now
+      </div>
+      <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <span className="text-4xl font-semibold tabular-nums">
+          {fmtPrice(fare.price, fare.currency)}
+        </span>
+        <span className="text-lg font-medium">
+          {origin} → {destination}
+        </span>
+        <span className="text-sm text-black/50 dark:text-white/50">
+          {destinationName}
+        </span>
+        {fare.isOneworld && <OneworldBadge />}
+      </div>
+      <div className="mt-2 text-sm text-black/60 dark:text-white/60">
+        {fare.marketingCarrier ?? "—"} · depart {fmtDay(fare.departureDate)}
+        {fare.returnDate ? ` · return ${fmtDay(fare.returnDate)}` : ""}
+      </div>
+    </section>
+  );
+}
+
+function RouteCard({
+  origin,
+  destination,
+  destinationName,
+  active,
+  cheapest,
+  calendar,
+  latestFetchedAt,
+}: {
+  origin: string;
+  destination: string;
+  destinationName: string;
+  active: boolean;
+  cheapest: Fare | null;
+  calendar: Array<{ date: string; fare: Fare }>;
+  latestFetchedAt: string | null;
+}) {
+  const cheapestPrice = cheapest?.price ?? null;
+  return (
+    <div className="rounded-xl border border-black/10 p-4 dark:border-white/15">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <div className="font-medium">
+            {origin} → {destination}
+            {!active && (
+              <span className="ml-2 rounded bg-black/10 px-1.5 py-0.5 text-xs dark:bg-white/10">
+                inactive
+              </span>
+            )}
+          </div>
+          <div className="text-xs text-black/50 dark:text-white/50">
+            {destinationName}
+          </div>
+        </div>
+        <div className="text-right">
+          {cheapest ? (
+            <>
+              <div className="text-xl font-semibold tabular-nums">
+                {fmtPrice(cheapest.price, cheapest.currency)}
+              </div>
+              <div className="mt-0.5 flex items-center justify-end gap-1.5 text-xs text-black/50 dark:text-white/50">
+                {cheapest.marketingCarrier ?? "—"}
+                {cheapest.isOneworld && <OneworldBadge />}
+              </div>
+            </>
+          ) : (
+            <div className="text-sm text-black/40 dark:text-white/40">
+              no fares yet
+            </div>
+          )}
+        </div>
+      </div>
+
+      {calendar.length > 0 && (
+        <div className="mt-4">
+          <div className="mb-1.5 text-xs font-medium text-black/50 dark:text-white/50">
+            Cheapest by date
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {calendar.map(({ date, fare }) => {
+              const isBest = cheapestPrice != null && fare.price === cheapestPrice;
+              return (
+                <div
+                  key={date}
+                  className={
+                    "flex flex-col items-center rounded-lg border px-2.5 py-1.5 text-center " +
+                    (isBest
+                      ? "border-emerald-500/40 bg-emerald-50 dark:border-emerald-400/30 dark:bg-emerald-950/40"
+                      : "border-black/10 dark:border-white/10")
+                  }
+                  title={
+                    (fare.marketingCarrier ?? "") +
+                    (fare.isOneworld ? " · oneworld" : "")
+                  }
+                >
+                  <span className="text-[11px] text-black/50 dark:text-white/50">
+                    {fmtDay(date)}
+                  </span>
+                  <span className="text-sm font-medium tabular-nums">
+                    {fmtPrice(fare.price, fare.currency)}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      <div className="mt-3 text-[11px] text-black/40 dark:text-white/40">
+        {latestFetchedAt
+          ? `Last fetch ${new Date(latestFetchedAt).toLocaleString()}`
+          : "no fetch yet"}
+      </div>
+    </div>
+  );
+}
+
 function EmptyState() {
   return (
     <div className="rounded-xl border border-dashed border-black/15 px-6 py-10 text-center dark:border-white/20">
-      <p className="font-medium">No routes yet.</p>
+      <p className="font-medium">No fares yet.</p>
       <p className="mt-1 text-sm text-black/60 dark:text-white/60">
         Run <code className="font-mono">npm run db:seed</code> to seed routes and
         airports, then <code className="font-mono">npm run fetch:mock</code> to

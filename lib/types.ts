@@ -51,6 +51,16 @@ export interface DateRange {
   returnDate?: string | null;
 }
 
+/**
+ * One point on a route's price-trend line: the cheapest fare seen at a given
+ * fetch. Powers the Phase 2 trend chart.
+ */
+export interface PricePoint {
+  fetchedAt: string; // ISO timestamp of the fetch
+  price: number; // cheapest fare (in that fetch) for the route
+  currency: string;
+}
+
 // --- Raw DB row shapes (snake_case, as stored) ---
 
 export interface RouteRow {

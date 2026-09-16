@@ -12,6 +12,7 @@ import type {
   Fare,
   FareInput,
   FareRow,
+  PricePoint,
   Route,
   RouteRow,
 } from "./types";
@@ -124,6 +125,58 @@ export function countFares(): number {
   const db = getDb();
   const { n } = db.prepare(`SELECT COUNT(*) AS n FROM fares`).get() as { n: number };
   return n;
+}
+
+// --- Dashboard read models (Phase 2) --------------------------------------
+
+/** The single cheapest fare on a route, or null. `oneworldOnly` applies the toggle. */
+export function getCheapestFareForRoute(
+  routeId: number,
+  opts: { oneworldOnly?: boolean } = {},
+): Fare | null {
+  const db = getDb();
+  const sql = `SELECT * FROM fares
+               WHERE route_id = ?${opts.oneworldOnly ? " AND is_oneworld = 1" : ""}
+               ORDER BY price ASC, fetched_at DESC
+               LIMIT 1`;
+  const row = db.prepare(sql).get(routeId) as FareRow | undefined;
+  return row ? rowToFare(row) : null;
+}
+
+/**
+ * Fares from a route's most recent fetch only (newest snapshot), cheapest
+ * first. This is the right basis for the fare calendar - it avoids mixing
+ * prices captured on different days.
+ */
+export function getLatestFaresForRoute(
+  routeId: number,
+  opts: { oneworldOnly?: boolean } = {},
+): Fare[] {
+  const db = getDb();
+  const sql = `SELECT * FROM fares
+               WHERE route_id = ?
+                 AND fetched_at = (SELECT MAX(fetched_at) FROM fares WHERE route_id = ?)
+                 ${opts.oneworldOnly ? "AND is_oneworld = 1" : ""}
+               ORDER BY departure_date ASC, price ASC`;
+  return (db.prepare(sql).all(routeId, routeId) as FareRow[]).map(rowToFare);
+}
+
+/**
+ * Price history for a route: the cheapest fare captured at each fetch, oldest
+ * first. Each row is one point on the trend line. `oneworldOnly` applies the
+ * toggle so the trend reflects only creditable fares when asked.
+ */
+export function getPriceHistoryForRoute(
+  routeId: number,
+  opts: { oneworldOnly?: boolean } = {},
+): PricePoint[] {
+  const db = getDb();
+  const sql = `SELECT fetched_at AS fetchedAt, MIN(price) AS price, currency
+               FROM fares
+               WHERE route_id = ?${opts.oneworldOnly ? " AND is_oneworld = 1" : ""}
+               GROUP BY fetched_at
+               ORDER BY fetched_at ASC`;
+  return db.prepare(sql).all(routeId) as PricePoint[];
 }
 
 // --- Airports -------------------------------------------------------------
