@@ -1,0 +1,40 @@
+# .gitignore for the native iOS app (Swift / Xcode).
+# Scoped to /ios so it doesn't affect the Next.js web app at the repo root.
+# See https://github.com/github/gitignore/blob/main/Swift.gitignore
+
+## Xcode user-specific state (never share these)
+xcuserdata/
+*.xcuserstate
+*.xcscmblueprint
+*.xccheckout
+
+## Build output
+build/
+DerivedData/
+*.moved-aside
+*.ipa
+*.dSYM
+*.dSYM.zip
+*.hmap
+
+## Swift Package Manager
+.build/
+.swiftpm/
+
+## Obsolete Xcode files
+*.pbxuser
+!default.pbxuser
+*.mode1v3
+!default.mode1v3
+*.mode2v3
+!default.mode2v3
+*.perspectivev3
+!default.perspectivev3
+
+## macOS
+.DS_Store
+
+## Secrets: keep API tokens out of the app repo. Store them in a local,
+## untracked config (we'll wire this properly when we add networking).
+Secrets.xcconfig
+*.secrets.plist

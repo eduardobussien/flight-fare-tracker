@@ -13,10 +13,12 @@ import {
   getAirports,
   getCheapestFareForRoute,
   getLatestFaresForRoute,
+  getPriceHistoryForRoute,
   countFares,
 } from "@/lib/repository";
 import { isMockMode } from "@/lib/flightProvider";
-import type { Fare } from "@/lib/types";
+import type { Fare, PricePoint } from "@/lib/types";
+import PriceTrendSparkline from "@/app/components/PriceTrendSparkline";
 
 // Always render fresh from the DB; nothing here should be statically cached.
 export const dynamic = "force-dynamic";
@@ -71,6 +73,7 @@ export default function Home() {
       route,
       cheapest,
       calendar: calendarFromLatest(latest),
+      history: getPriceHistoryForRoute(route.id),
       latestFetchedAt: latest[0]?.fetchedAt ?? null,
     };
   });
@@ -124,7 +127,7 @@ export default function Home() {
           )}
 
           <div className="grid gap-4 sm:grid-cols-2">
-            {rows.map(({ route, cheapest, calendar, latestFetchedAt }) => (
+            {rows.map(({ route, cheapest, calendar, history, latestFetchedAt }) => (
               <RouteCard
                 key={route.id}
                 origin={route.origin}
@@ -133,6 +136,7 @@ export default function Home() {
                 active={route.active}
                 cheapest={cheapest}
                 calendar={calendar}
+                history={history}
                 latestFetchedAt={latestFetchedAt}
               />
             ))}
@@ -213,6 +217,7 @@ function RouteCard({
   active,
   cheapest,
   calendar,
+  history,
   latestFetchedAt,
 }: {
   origin: string;
@@ -221,6 +226,7 @@ function RouteCard({
   active: boolean;
   cheapest: Fare | null;
   calendar: Array<{ date: string; fare: Fare }>;
+  history: PricePoint[];
   latestFetchedAt: string | null;
 }) {
   const cheapestPrice = cheapest?.price ?? null;
@@ -293,6 +299,16 @@ function RouteCard({
           </div>
         </div>
       )}
+
+      <div className="mt-4">
+        <div className="mb-1 text-xs font-medium text-black/50 dark:text-white/50">
+          Price trend
+        </div>
+        <PriceTrendSparkline
+          data={history}
+          currency={cheapest?.currency ?? "USD"}
+        />
+      </div>
 
       <div className="mt-3 text-[11px] text-black/40 dark:text-white/40">
         {latestFetchedAt
