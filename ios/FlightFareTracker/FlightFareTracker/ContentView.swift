@@ -15,9 +15,14 @@ struct ContentView: View {
     var body: some View {
         NavigationStack {
             List(routes) { route in
-                RouteRow(route: route, cheapest: MockData.cheapestFare(for: route))
+                NavigationLink(value: route) {
+                    RouteRow(route: route, cheapest: MockData.cheapestFare(for: route))
+                }
             }
             .navigationTitle("Flight Fares")
+            .navigationDestination(for: Route.self) { route in
+                RouteDetailView(route: route)
+            }
         }
     }
 }
@@ -44,14 +49,7 @@ private struct RouteRow: View {
                     .font(.headline)
                     .monospacedDigit()
                 if cheapest?.isOneworld == true {
-                    Text("oneworld")
-                        .font(.caption2)
-                        .bold()
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(.blue.opacity(0.15))
-                        .foregroundStyle(.blue)
-                        .clipShape(Capsule())
+                    OneworldBadge()
                 }
             }
         }

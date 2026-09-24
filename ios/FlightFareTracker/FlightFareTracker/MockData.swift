@@ -71,4 +71,9 @@ enum MockData {
     static func cheapestFare(for route: Route) -> Fare? {
         fares.filter { $0.routeId == route.id }.min { $0.price < $1.price }
     }
+
+    /// All fares for a route, cheapest first.
+    static func sortedFares(for route: Route) -> [Fare] {
+        fares.filter { $0.routeId == route.id }.sorted { $0.price < $1.price }
+    }
 }
