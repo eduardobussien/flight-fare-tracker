@@ -67,13 +67,35 @@ enum MockData {
         return result
     }()
 
-    /// Cheapest fare for a route, or nil if none.
-    static func cheapestFare(for route: Route) -> Fare? {
-        fares.filter { $0.routeId == route.id }.min { $0.price < $1.price }
+    /// Cheapest fare for a route, or nil if none. When `oneworldOnly` is set,
+    /// only oneworld fares are considered.
+    static func cheapestFare(for route: Route, oneworldOnly: Bool = false) -> Fare? {
+        fares
+            .filter { $0.routeId == route.id && (!oneworldOnly || $0.isOneworld) }
+            .min { $0.price < $1.price }
     }
 
     /// All fares for a route, cheapest first.
     static func sortedFares(for route: Route) -> [Fare] {
         fares.filter { $0.routeId == route.id }.sorted { $0.price < $1.price }
+    }
+
+    /// The single cheapest fare across every route, paired with its route.
+    static func overallCheapest(oneworldOnly: Bool = false) -> (route: Route, fare: Fare)? {
+        routes
+            .compactMap { route in
+                cheapestFare(for: route, oneworldOnly: oneworldOnly).map { (route, $0) }
+            }
+            .min { $0.1.price < $1.1.price }
+    }
+
+    /// Routes ordered by their cheapest fare, cheapest first. Routes with no
+    /// matching fare sort to the end.
+    static func routesByCheapestPrice(oneworldOnly: Bool = false) -> [Route] {
+        routes.sorted { lhs, rhs in
+            let lhsPrice = cheapestFare(for: lhs, oneworldOnly: oneworldOnly)?.price ?? .greatestFiniteMagnitude
+            let rhsPrice = cheapestFare(for: rhs, oneworldOnly: oneworldOnly)?.price ?? .greatestFiniteMagnitude
+            return lhsPrice < rhsPrice
+        }
     }
 }
