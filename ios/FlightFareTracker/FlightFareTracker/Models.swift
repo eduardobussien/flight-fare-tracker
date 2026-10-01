@@ -48,3 +48,29 @@ struct PricePoint: Identifiable {
     let date: Date
     let price: Double
 }
+
+/// Formats the app's ISO date strings ("yyyy-MM-dd") for display, e.g.
+/// "Nov 11, 2026". Formatters are cached (they're expensive to create).
+enum DateDisplay {
+    private static let parser: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        formatter.timeZone = TimeZone(identifier: "UTC")
+        return formatter
+    }()
+
+    private static let display: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .none
+        return formatter
+    }()
+
+    /// "2026-11-11" → "Nov 11, 2026". Returns the input unchanged if unparseable.
+    static func pretty(_ iso: String?) -> String? {
+        guard let iso else { return nil }
+        guard let date = parser.date(from: iso) else { return iso }
+        return display.string(from: date)
+    }
+}

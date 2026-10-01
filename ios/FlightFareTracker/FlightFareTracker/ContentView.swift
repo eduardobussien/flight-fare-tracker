@@ -94,13 +94,15 @@ private struct CheapestHero: View {
                     .font(.largeTitle)
                     .bold()
                     .monospacedDigit()
+                    .minimumScaleFactor(0.6)
+                    .lineLimit(1)
                 Text(Airports.cityName(for: route.destination))
                     .font(.headline)
                 if fare.isOneworld {
                     OneworldBadge()
                 }
             }
-            if let carrier = fare.marketingCarrier, let departure = fare.departureDate {
+            if let carrier = fare.marketingCarrier, let departure = DateDisplay.pretty(fare.departureDate) {
                 Text("\(carrier) · depart \(departure)")
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -112,6 +114,16 @@ private struct CheapestHero: View {
         .clipShape(RoundedRectangle(cornerRadius: 16))
         .padding(.horizontal)
         .padding(.vertical, 8)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityLabel)
+    }
+
+    private var accessibilityLabel: String {
+        var parts = ["Cheapest right now", fare.formattedPrice, "to \(Airports.cityName(for: route.destination))"]
+        if let carrier = fare.marketingCarrier { parts.append("on \(carrier)") }
+        if let departure = DateDisplay.pretty(fare.departureDate) { parts.append("departs \(departure)") }
+        if fare.isOneworld { parts.append("oneworld") }
+        return parts.joined(separator: ", ")
     }
 }
 
@@ -152,6 +164,25 @@ private struct RouteRow: View {
             }
         }
         .padding(.vertical, 4)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityLabel)
+        .accessibilityHint("Opens fare details")
+    }
+
+    private var accessibilityLabel: String {
+        var parts = [Airports.cityName(for: route.destination)]
+        if let fare = cheapest {
+            parts.append("cheapest \(fare.formattedPrice)")
+            if let carrier = fare.marketingCarrier { parts.append("on \(carrier)") }
+            if fare.isOneworld {
+                parts.append("oneworld")
+            } else if let oneworldFare {
+                parts.append("oneworld from \(oneworldFare.formattedPrice)")
+            }
+        } else {
+            parts.append("no fares")
+        }
+        return parts.joined(separator: ", ")
     }
 }
 
