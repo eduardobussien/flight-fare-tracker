@@ -9,9 +9,12 @@ import SwiftUI
 
 @main
 struct FlightFareTrackerApp: App {
+    @State private var store = FaresStore()
+
     var body: some Scene {
         WindowGroup {
             ContentView()
+                .environment(store)
         }
     }
 }

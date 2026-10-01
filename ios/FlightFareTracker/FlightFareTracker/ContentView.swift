@@ -2,51 +2,76 @@
 //  ContentView.swift
 //  FlightFareTracker
 //
-//  First real screen: a list of tracked routes with each route's cheapest fare
-//  and a oneworld badge — the native counterpart to the web app's dashboard.
-//  Reads from MockData for now.
+//  Main screen: the cheapest real flights out of Las Vegas (LAS), fetched live
+//  from Travelpayouts. Shows a cheapest-now hero, a oneworld filter, and a
+//  sorted list; tap a destination for its detail. Handles loading / error /
+//  empty states, with pull-to-refresh.
 //
 
 import SwiftUI
 
 struct ContentView: View {
+    @Environment(FaresStore.self) private var store
     @State private var oneworldOnly = false
-
-    private var routes: [Route] {
-        MockData.routesByCheapestPrice(oneworldOnly: oneworldOnly)
-    }
 
     var body: some View {
         NavigationStack {
-            List {
-                if let best = MockData.overallCheapest(oneworldOnly: oneworldOnly) {
-                    Section {
-                        CheapestHero(route: best.route, fare: best.fare)
-                            .listRowInsets(EdgeInsets())
-                            .listRowBackground(Color.clear)
-                    }
+            content
+                .navigationTitle("Cheap from LAS")
+                .navigationDestination(for: Route.self) { route in
+                    RouteDetailView(route: route)
                 }
-                Section {
-                    ForEach(routes) { route in
-                        NavigationLink(value: route) {
-                            RouteRow(
-                                route: route,
-                                cheapest: MockData.cheapestFare(for: route, oneworldOnly: oneworldOnly)
-                            )
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Toggle(isOn: $oneworldOnly) {
+                            Label("oneworld", systemImage: "airplane.circle")
                         }
+                        .toggleStyle(.button)
                     }
                 }
+                .refreshable { await store.load() }
+                .task { if store.fares.isEmpty { await store.load() } }
+        }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if store.isLoading && store.fares.isEmpty {
+            ProgressView("Finding cheap flights…")
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if let error = store.errorMessage, store.fares.isEmpty {
+            ContentUnavailableView {
+                Label("Couldn't load fares", systemImage: "wifi.exclamationmark")
+            } description: {
+                Text(error)
+            } actions: {
+                Button("Retry") { Task { await store.load() } }
             }
-            .navigationTitle("Flight Fares")
-            .navigationDestination(for: Route.self) { route in
-                RouteDetailView(route: route)
+        } else if store.routes.isEmpty {
+            ContentUnavailableView("No deals right now", systemImage: "airplane")
+        } else {
+            faresList
+        }
+    }
+
+    private var faresList: some View {
+        List {
+            if let best = store.overallCheapest(oneworldOnly: oneworldOnly) {
+                Section {
+                    CheapestHero(route: best.route, fare: best.fare)
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
+                }
             }
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Toggle(isOn: $oneworldOnly) {
-                        Label("oneworld", systemImage: "airplane.circle")
+            Section {
+                ForEach(store.routesByCheapestPrice(oneworldOnly: oneworldOnly)) { route in
+                    NavigationLink(value: route) {
+                        RouteRow(
+                            route: route,
+                            cheapest: store.cheapestFare(for: route, oneworldOnly: oneworldOnly),
+                            oneworldFare: oneworldOnly ? nil : store.cheapestFare(for: route, oneworldOnly: true)
+                        )
                     }
-                    .toggleStyle(.button)
                 }
             }
         }
@@ -69,7 +94,7 @@ private struct CheapestHero: View {
                     .font(.largeTitle)
                     .bold()
                     .monospacedDigit()
-                Text("\(route.origin) → \(route.destination)")
+                Text(Airports.cityName(for: route.destination))
                     .font(.headline)
                 if fare.isOneworld {
                     OneworldBadge()
@@ -90,21 +115,26 @@ private struct CheapestHero: View {
     }
 }
 
-/// One row: origin → destination, cheapest price, and a oneworld badge.
+/// One row: destination city, cheapest price, and — when the cheapest isn't
+/// oneworld — a hint of the cheapest oneworld option (so points are visible).
 private struct RouteRow: View {
     let route: Route
     let cheapest: Fare?
+    let oneworldFare: Fare?
 
     var body: some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text("\(route.origin) → \(route.destination)")
+                Text(Airports.cityName(for: route.destination))
                     .font(.headline)
-                if let carrier = cheapest?.marketingCarrier {
-                    Text(carrier)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                HStack(spacing: 6) {
+                    Text(route.destination)
+                        .foregroundStyle(.tertiary)
+                    if let carrier = cheapest?.marketingCarrier {
+                        Text(carrier).foregroundStyle(.secondary)
+                    }
                 }
+                .font(.caption)
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 4) {
@@ -113,6 +143,11 @@ private struct RouteRow: View {
                     .monospacedDigit()
                 if cheapest?.isOneworld == true {
                     OneworldBadge()
+                } else if let oneworldFare {
+                    Text("oneworld \(oneworldFare.formattedPrice)")
+                        .font(.caption2)
+                        .bold()
+                        .foregroundStyle(.blue)
                 }
             }
         }
@@ -122,4 +157,5 @@ private struct RouteRow: View {
 
 #Preview {
     ContentView()
+        .environment(FaresStore.preview())
 }

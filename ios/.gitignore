@@ -34,7 +34,8 @@ DerivedData/
 ## macOS
 .DS_Store
 
-## Secrets: keep API tokens out of the app repo. Store them in a local,
-## untracked config (we'll wire this properly when we add networking).
+## Secrets: keep API tokens out of the app repo. The real token lives in a
+## local, untracked Secrets.swift (copy Secrets.example.swift and fill it in).
+Secrets.swift
 Secrets.xcconfig
 *.secrets.plist

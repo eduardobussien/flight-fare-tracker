@@ -41,3 +41,10 @@ extension Fare {
         return formatter.string(from: NSNumber(value: price)) ?? "\(Int(price)) \(currency)"
     }
 }
+
+/// One point on a route's price-trend line: the cheapest price seen on a day.
+struct PricePoint: Identifiable {
+    let id = UUID()
+    let date: Date
+    let price: Double
+}
