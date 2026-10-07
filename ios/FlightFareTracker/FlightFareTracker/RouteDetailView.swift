@@ -24,7 +24,9 @@ struct RouteDetailView: View {
                     PriceTrendChart(points: history)
                         .frame(height: 180)
                 } header: {
-                    Text("Price trend (mock)")
+                    Text("Price trend (simulated)")
+                } footer: {
+                    Text("Sample data — real price history isn't recorded yet.")
                 }
             }
 
@@ -71,7 +73,8 @@ private struct PriceTrendChart: View {
                 AxisValueLabel(format: .dateTime.month(.abbreviated).day())
             }
         }
-        .accessibilityLabel("Price trend over the last \(points.count) days")
+        // Say it's simulated: the points are generated, not recorded prices.
+        .accessibilityLabel("Simulated price trend, \(points.count) days, sample data only")
     }
 }
 

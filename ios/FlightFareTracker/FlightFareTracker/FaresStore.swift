@@ -17,6 +17,9 @@ final class FaresStore {
     private(set) var routes: [Route] = []
     private(set) var fares: [Fare] = []
     private(set) var isLoading = false
+    /// False until the first fetch finishes (success or failure), so the UI
+    /// shows a spinner — not the "no deals" empty state — before data arrives.
+    private(set) var hasLoaded = false
     private(set) var errorMessage: String?
 
     private let service: TravelpayoutsService
@@ -27,16 +30,23 @@ final class FaresStore {
 
     /// Fetch the cheapest real deals out of LAS.
     func load() async {
+        // One fetch at a time: .task, pull-to-refresh, and Retry can all fire,
+        // and overlapping requests would race to overwrite each other.
+        guard !isLoading else { return }
         isLoading = true
-        errorMessage = nil
+        defer {
+            isLoading = false
+            hasLoaded = true
+        }
         do {
             let result = try await service.cheapestDeals()
             routes = result.routes
             fares = result.fares
+            errorMessage = nil
         } catch {
+            // Keep any previously loaded fares; the UI shows the error alongside.
             errorMessage = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
         }
-        isLoading = false
     }
 
     // MARK: Queries (operate on the currently loaded fares/routes)
@@ -71,7 +81,7 @@ final class FaresStore {
         guard let base = cheapestFare(for: route)?.price else { return [] }
         let calendar = Calendar.current
         let today = Date()
-        let phase = Double(route.id)
+        let phase = Double(route.id.unicodeScalars.reduce(0) { $0 + Int($1.value) })
         return stride(from: days - 1, through: 0, by: -1).compactMap { dayOffset in
             let date = calendar.date(byAdding: .day, value: -dayOffset, to: today) ?? today
             let factor = 1 + 0.18 * sin(Double(dayOffset) / 2.5 + phase)
@@ -86,6 +96,7 @@ final class FaresStore {
         let store = FaresStore()
         store.routes = MockData.routes
         store.fares = MockData.fares
+        store.hasLoaded = true
         return store
     }
 }

@@ -11,16 +11,19 @@ import Foundation
 
 /// A tracked origin→destination pair. Mirrors the web app's `Route`.
 struct Route: Identifiable, Hashable {
-    let id: Int
     let origin: String       // IATA code, e.g. "LAS"
     let destination: String  // IATA code, e.g. "LPA"
     var active: Bool = true
+
+    /// Stable identity derived from the pair itself (e.g. "LAS-LAX"), so it
+    /// survives refetches and reordering — never a list position.
+    var id: String { "\(origin)-\(destination)" }
 }
 
 /// A normalized fare quote. Mirrors the web app's `Fare`.
 struct Fare: Identifiable, Hashable {
     let id: Int
-    let routeId: Int
+    let routeId: Route.ID
     let price: Double
     let currency: String
     let marketingCarrier: String?
@@ -64,6 +67,9 @@ enum DateDisplay {
         let formatter = DateFormatter()
         formatter.dateStyle = .medium
         formatter.timeStyle = .none
+        // Must match the parser: these are calendar dates, not instants. In
+        // the device zone, UTC midnight would render as the previous day.
+        formatter.timeZone = TimeZone(identifier: "UTC")
         return formatter
     }()
 

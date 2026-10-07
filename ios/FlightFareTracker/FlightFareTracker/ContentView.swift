@@ -36,7 +36,7 @@ struct ContentView: View {
 
     @ViewBuilder
     private var content: some View {
-        if store.isLoading && store.fares.isEmpty {
+        if !store.hasLoaded || (store.isLoading && store.fares.isEmpty) {
             ProgressView("Finding cheap flights…")
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if let error = store.errorMessage, store.fares.isEmpty {
@@ -56,6 +56,19 @@ struct ContentView: View {
 
     private var faresList: some View {
         List {
+            if let error = store.errorMessage {
+                // Refresh failed but we still have earlier fares: say so, so
+                // stale prices aren't mistaken for current ones.
+                Section {
+                    Label {
+                        Text("Couldn't refresh — showing earlier prices. \(error)")
+                            .font(.footnote)
+                    } icon: {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .foregroundStyle(.orange)
+                    }
+                }
+            }
             if let best = store.overallCheapest(oneworldOnly: oneworldOnly) {
                 Section {
                     CheapestHero(route: best.route, fare: best.fare)

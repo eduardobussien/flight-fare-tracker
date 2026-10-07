@@ -16,11 +16,9 @@ enum MockData {
         let origins = ["CDC", "SGU", "SLC", "LAS"]
         let destinations = ["LPA", "TFN"]
         var result: [Route] = []
-        var id = 1
         for origin in origins {
             for destination in destinations {
-                result.append(Route(id: id, origin: origin, destination: destination))
-                id += 1
+                result.append(Route(origin: origin, destination: destination))
             }
         }
         return result
@@ -43,9 +41,9 @@ enum MockData {
         let now = Date()
         var result: [Fare] = []
         var id = 1
-        for route in routes {
+        for (routeIndex, route) in routes.enumerated() {
             for offset in 0..<2 {
-                let carrier = carrierPool[(route.id + offset) % carrierPool.count]
+                let carrier = carrierPool[(routeIndex + 1 + offset) % carrierPool.count]
                 let price = seededPrice("\(route.origin)-\(route.destination)-\(carrier)")
                 result.append(
                     Fare(

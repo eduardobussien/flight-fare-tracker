@@ -12,7 +12,7 @@ import Foundation
 enum TravelpayoutsError: LocalizedError {
     case missingToken
     case badStatus(Int)
-    case apiUnsuccessful
+    case apiUnsuccessful(String?)
     case decoding(String)
 
     var errorDescription: String? {
@@ -21,8 +21,8 @@ enum TravelpayoutsError: LocalizedError {
             return "No Travelpayouts token set. Add it to Secrets.swift."
         case .badStatus(let code):
             return "Travelpayouts returned HTTP \(code)."
-        case .apiUnsuccessful:
-            return "Travelpayouts reported the request was unsuccessful."
+        case .apiUnsuccessful(let message):
+            return "Travelpayouts couldn't complete the request" + (message.map { ": \($0)" } ?? ".")
         case .decoding(let detail):
             return "Couldn't read the response: \(detail)"
         }
@@ -43,7 +43,8 @@ struct TravelpayoutsService {
     private struct PricesResponse: Decodable {
         let success: Bool
         let currency: String?
-        let data: [Deal]
+        let data: [Deal]?   // absent on error payloads
+        let error: String?  // e.g. rate-limit / bad-token message
     }
 
     private struct Deal: Decodable {
@@ -59,7 +60,8 @@ struct TravelpayoutsService {
     // MARK: Public API
 
     /// Cheapest one-way deal per destination out of `origin`, cheapest first.
-    /// Returns matching Route/Fare arrays (Route.id == Fare.routeId).
+    /// Returns matching Route/Fare arrays (Fare.routeId == Route.id, a stable
+    /// "ORIGIN-DEST" key).
     func cheapestDeals(
         from origin: String = "LAS",
         currency: String = "usd",
@@ -76,10 +78,14 @@ struct TravelpayoutsService {
             URLQueryItem(name: "one_way", value: "true"),
             URLQueryItem(name: "sorting", value: "price"),
             URLQueryItem(name: "limit", value: String(limit)),
-            URLQueryItem(name: "token", value: token),
         ]
 
-        let (data, response) = try await session.data(from: components.url!)
+        // Token goes in a header, never the URL: URLCache persists request URLs
+        // to disk, and URLs show up in logs.
+        var request = URLRequest(url: components.url!)
+        request.setValue(token, forHTTPHeaderField: "X-Access-Token")
+
+        let (data, response) = try await session.data(for: request)
         if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
             throw TravelpayoutsError.badStatus(http.statusCode)
         }
@@ -90,13 +96,13 @@ struct TravelpayoutsService {
         } catch {
             throw TravelpayoutsError.decoding(error.localizedDescription)
         }
-        guard decoded.success else { throw TravelpayoutsError.apiUnsuccessful }
+        guard decoded.success else { throw TravelpayoutsError.apiUnsuccessful(decoded.error) }
 
         // Keep the cheapest deal per (destination, airline), so a oneworld
         // carrier isn't discarded just because a budget carrier is cheaper on
         // the same route.
         var cheapestByKey: [String: Deal] = [:]
-        for deal in decoded.data {
+        for deal in decoded.data ?? [] {
             let key = "\(deal.destination)|\(deal.airline ?? "?")"
             if let existing = cheapestByKey[key], existing.price <= deal.price { continue }
             cheapestByKey[key] = deal
@@ -115,16 +121,16 @@ struct TravelpayoutsService {
         var routes: [Route] = []
         var fares: [Fare] = []
         var fareId = 1
-        for (index, destination) in orderedDestinations.enumerated() {
+        for destination in orderedDestinations {
             let deals = (byDestination[destination] ?? []).sorted { $0.price < $1.price }
             guard let first = deals.first else { continue }
-            let routeId = index + 1
-            routes.append(Route(id: routeId, origin: first.origin, destination: destination))
+            let route = Route(origin: first.origin, destination: destination)
+            routes.append(route)
             for deal in deals {
                 fares.append(
                     Fare(
                         id: fareId,
-                        routeId: routeId,
+                        routeId: route.id,
                         price: deal.price,
                         currency: currencyCode,
                         marketingCarrier: deal.airline,
