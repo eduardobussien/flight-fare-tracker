@@ -86,6 +86,10 @@ struct ContentView: View {
                         )
                     }
                 }
+            } footer: {
+                if let lastUpdated = store.lastUpdated {
+                    Text("Prices updated \(lastUpdated.formatted(date: .abbreviated, time: .shortened))")
+                }
             }
         }
     }

@@ -10,6 +10,7 @@
 
 import Foundation
 import Observation
+import SwiftData
 
 @MainActor
 @Observable
@@ -21,11 +22,20 @@ final class FaresStore {
     /// shows a spinner — not the "no deals" empty state — before data arrives.
     private(set) var hasLoaded = false
     private(set) var errorMessage: String?
+    /// When the currently shown prices were fetched (nil until the first success).
+    private(set) var lastUpdated: Date?
 
     private let service: TravelpayoutsService
+    /// Where fetched fares are saved to build real price history. Nil in
+    /// previews, which then simply skip saving.
+    private let modelContext: ModelContext?
 
-    init(service: TravelpayoutsService = TravelpayoutsService()) {
+    /// How many days of saved history to keep on the device.
+    static let historyDays = 180
+
+    init(service: TravelpayoutsService = TravelpayoutsService(), modelContext: ModelContext? = nil) {
         self.service = service
+        self.modelContext = modelContext
     }
 
     /// Fetch the cheapest real deals out of LAS.
@@ -43,9 +53,36 @@ final class FaresStore {
             routes = result.routes
             fares = result.fares
             errorMessage = nil
+            lastUpdated = result.fares.first?.fetchedAt ?? Date()
+            recordSnapshot(result.fares)
         } catch {
             // Keep any previously loaded fares; the UI shows the error alongside.
             errorMessage = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+        }
+    }
+
+    // MARK: History (SwiftData)
+
+    /// Save this fetch as today's snapshot. Keeps one set per day (a later
+    /// refresh the same day replaces it) and drops days past `historyDays`,
+    /// so storage stays bounded no matter how often you refresh.
+    private func recordSnapshot(_ fares: [Fare]) {
+        guard let modelContext, let fetchedAt = fares.first?.fetchedAt else { return }
+        let calendar = Calendar.current
+        let startOfToday = calendar.startOfDay(for: fetchedAt)
+        let cutoff = calendar.date(byAdding: .day, value: -Self.historyDays, to: startOfToday) ?? startOfToday
+        do {
+            try modelContext.delete(
+                model: FareSnapshot.self,
+                where: #Predicate { $0.fetchedAt >= startOfToday || $0.fetchedAt < cutoff }
+            )
+            for fare in fares {
+                modelContext.insert(FareSnapshot(fare: fare))
+            }
+            try modelContext.save()
+        } catch {
+            // History is best-effort: never let a save problem hide live prices.
+            print("FareSnapshot save failed: \(error)")
         }
     }
 

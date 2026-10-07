@@ -59,13 +59,15 @@ struct TravelpayoutsService {
 
     // MARK: Public API
 
-    /// Cheapest one-way deal per destination out of `origin`, cheapest first.
+    /// Cheapest one-way deals out of `origin`, cheapest destination first,
+    /// limited to destinations `includeDestination` accepts (the Americas).
     /// Returns matching Route/Fare arrays (Fare.routeId == Route.id, a stable
     /// "ORIGIN-DEST" key).
     func cheapestDeals(
         from origin: String = "LAS",
         currency: String = "usd",
-        limit: Int = 1000
+        limit: Int = 1000,
+        includeDestination: (String) -> Bool = Airports.isInAmericas
     ) async throws -> (routes: [Route], fares: [Fare]) {
         guard !token.isEmpty, token != "paste-your-token-here" else {
             throw TravelpayoutsError.missingToken
@@ -102,7 +104,7 @@ struct TravelpayoutsService {
         // carrier isn't discarded just because a budget carrier is cheaper on
         // the same route.
         var cheapestByKey: [String: Deal] = [:]
-        for deal in decoded.data ?? [] {
+        for deal in decoded.data ?? [] where includeDestination(deal.destination) {
             let key = "\(deal.destination)|\(deal.airline ?? "?")"
             if let existing = cheapestByKey[key], existing.price <= deal.price { continue }
             cheapestByKey[key] = deal
