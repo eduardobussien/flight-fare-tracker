@@ -14,19 +14,24 @@ struct RouteDetailView: View {
     @Environment(FaresStore.self) private var store
     let route: Route
 
-    private var fares: [Fare] { store.sortedFares(for: route) }
-    private var history: [PricePoint] { store.priceHistory(for: route) }
-
     var body: some View {
+        // Read once per render: history is a database fetch.
+        let fares = store.sortedFares(for: route)
+        let history = store.priceHistory(for: route)
+
         List {
-            if history.count >= 2 {
-                Section {
-                    PriceTrendChart(points: history)
+            Section {
+                if history.count >= 2 {
+                    PriceHistoryChart(points: history)
                         .frame(height: 180)
-                } header: {
-                    Text("Price trend (simulated)")
-                } footer: {
-                    Text("Sample data — real price history isn't recorded yet.")
+                } else {
+                    CollectingHistoryNote(savedDays: history.count)
+                }
+            } header: {
+                Text("Price history")
+            } footer: {
+                if let lowest = history.min(by: { $0.price < $1.price }), history.count >= 2 {
+                    Text("Cheapest price saved each day. Lowest: $\(Int(lowest.price)) on \(lowest.date.formatted(.dateTime.month(.abbreviated).day())).")
                 }
             }
 
@@ -43,38 +48,69 @@ struct RouteDetailView: View {
     }
 }
 
-/// A simple line chart of a route's cheapest price over time (Swift Charts).
-private struct PriceTrendChart: View {
+/// Shown until prices have been saved on at least two different days.
+private struct CollectingHistoryNote: View {
+    let savedDays: Int
+
+    var body: some View {
+        Label {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Collecting price history")
+                    .font(.subheadline)
+                    .bold()
+                Text("The chart appears once prices are saved on 2 different days. Open the app on another day to add one. Saved so far: \(savedDays) \(savedDays == 1 ? "day" : "days").")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        } icon: {
+            Image(systemName: "chart.line.uptrend.xyaxis")
+                .foregroundStyle(.green)
+        }
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// The route's real cheapest price per saved day (Swift Charts).
+private struct PriceHistoryChart: View {
     let points: [PricePoint]
 
     var body: some View {
         Chart(points) { point in
             LineMark(
-                x: .value("Date", point.date),
+                x: .value("Date", point.date, unit: .day),
                 y: .value("Price", point.price)
             )
-            .interpolationMethod(.catmullRom)
             .foregroundStyle(.green)
             .accessibilityLabel(point.date.formatted(.dateTime.month(.abbreviated).day()))
             .accessibilityValue("\(Int(point.price)) dollars")
 
-            AreaMark(
-                x: .value("Date", point.date),
+            PointMark(
+                x: .value("Date", point.date, unit: .day),
                 y: .value("Price", point.price)
             )
-            .interpolationMethod(.catmullRom)
-            .foregroundStyle(.green.opacity(0.12))
+            .foregroundStyle(.green)
             .accessibilityHidden(true)
         }
+        // Don't force the axis down to $0, or a $17 → $22 change looks flat.
         .chartYScale(domain: .automatic(includesZero: false))
+        .chartYAxis {
+            AxisMarks { value in
+                AxisGridLine()
+                AxisValueLabel {
+                    if let price = value.as(Double.self) {
+                        Text("$\(Int(price))")
+                    }
+                }
+            }
+        }
         .chartXAxis {
-            AxisMarks(values: .stride(by: .day, count: 4)) { value in
+            AxisMarks(values: .automatic(desiredCount: 4)) { _ in
                 AxisGridLine()
                 AxisValueLabel(format: .dateTime.month(.abbreviated).day())
             }
         }
-        // Say it's simulated: the points are generated, not recorded prices.
-        .accessibilityLabel("Simulated price trend, \(points.count) days, sample data only")
+        .accessibilityLabel("Price history, cheapest price per day, \(points.count) days")
     }
 }
 

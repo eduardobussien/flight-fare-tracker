@@ -112,18 +112,32 @@ final class FaresStore {
         }
     }
 
-    /// Deterministic mock price history for a route (until real history is
-    /// persisted): the route's cheapest fare nudged by a gentle daily wave.
-    func priceHistory(for route: Route, days: Int = 14) -> [PricePoint] {
-        guard let base = cheapestFare(for: route)?.price else { return [] }
-        let calendar = Calendar.current
-        let today = Date()
-        let phase = Double(route.id.unicodeScalars.reduce(0) { $0 + Int($1.value) })
-        return stride(from: days - 1, through: 0, by: -1).compactMap { dayOffset in
-            let date = calendar.date(byAdding: .day, value: -dayOffset, to: today) ?? today
-            let factor = 1 + 0.18 * sin(Double(dayOffset) / 2.5 + phase)
-            return PricePoint(date: date, price: (base * factor).rounded())
+    /// Real price history for a route from the saved snapshots: the cheapest
+    /// fare saved on each day, oldest first. Empty without a database (previews)
+    /// or before anything has been saved.
+    func priceHistory(for route: Route) -> [PricePoint] {
+        guard let modelContext else { return [] }
+        let routeId = route.id
+        let descriptor = FetchDescriptor<FareSnapshot>(
+            predicate: #Predicate { $0.routeId == routeId },
+            sortBy: [SortDescriptor(\.fetchedAt)]
+        )
+        let snapshots: [FareSnapshot]
+        do {
+            snapshots = try modelContext.fetch(descriptor)
+        } catch {
+            print("Price history fetch failed: \(error)")
+            return []
         }
+        let calendar = Calendar.current
+        var cheapestByDay: [Date: Double] = [:]
+        for snapshot in snapshots {
+            let day = calendar.startOfDay(for: snapshot.fetchedAt)
+            cheapestByDay[day] = min(cheapestByDay[day] ?? .greatestFiniteMagnitude, snapshot.price)
+        }
+        return cheapestByDay
+            .sorted { $0.key < $1.key }
+            .map { PricePoint(date: $0.key, price: $0.value) }
     }
 
     // MARK: Previews
