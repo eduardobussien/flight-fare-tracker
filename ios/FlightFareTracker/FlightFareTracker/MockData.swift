@@ -2,69 +2,51 @@
 //  MockData.swift
 //  FlightFareTracker
 //
-//  Deterministic mock data so the UI has something to show before networking
-//  exists (mirrors the web app's Phase 0 mock provider + seed routes). Prices
-//  are seeded so the list is stable between launches. Replaced by real
-//  Travelpayouts data + persistence later.
+//  Sample data for SwiftUI previews only — the app itself always shows live
+//  Travelpayouts data. It mirrors what the real app shows (cheap one-way
+//  fares out of Las Vegas to the Americas, some on oneworld carriers) with
+//  fixed prices, so previews look the same every time and need no network.
 //
 
 import Foundation
 
 enum MockData {
-    /// Routes: every origin × destination near Cedar City (mirrors seedData.ts).
-    static let routes: [Route] = {
-        let origins = ["CDC", "SGU", "SLC", "LAS"]
-        let destinations = ["LPA", "TFN"]
-        var result: [Route] = []
-        for origin in origins {
-            for destination in destinations {
-                result.append(Route(origin: origin, destination: destination))
-            }
-        }
-        return result
-    }()
+    /// Destination → (airline, price) options, cheapest destinations first.
+    private static let samples: [(destination: String, options: [(airline: String, price: Double)])] = [
+        ("LAX", [("F9", 19), ("WN", 60), ("AA", 110)]),
+        ("SFO", [("F9", 22), ("AS", 137)]),
+        ("PHX", [("F9", 24)]),
+        ("DEN", [("F9", 39), ("UA", 89)]),
+        ("SEA", [("AS", 97)]),
+        ("JFK", [("B6", 129), ("AA", 152)]),
+        ("HNL", [("AS", 224)]),
+        ("CUN", [("AA", 265)]),
+    ]
 
-    /// Carrier pool that exercises the oneworld flag both ways (some members, some not).
-    private static let carrierPool = ["IB", "BA", "AA", "AY", "DL", "UA", "WN", "U2"]
+    static let routes: [Route] = samples.map { Route(origin: "LAS", destination: $0.destination) }
 
-    /// Deterministic pseudo-price in 220...780 from a string seed (FNV-1a).
-    private static func seededPrice(_ seed: String) -> Double {
-        var hash: UInt64 = 1_469_598_103_934_665_603
-        for byte in seed.utf8 {
-            hash = (hash ^ UInt64(byte)) &* 1_099_511_628_211
-        }
-        return Double(220 + Int(hash % 561)) // 220...780
-    }
-
-    /// A couple of fares per route, with computed oneworld flags.
     static let fares: [Fare] = {
         let now = Date()
         var result: [Fare] = []
-        var id = 1
-        for (routeIndex, route) in routes.enumerated() {
-            for offset in 0..<2 {
-                let carrier = carrierPool[(routeIndex + 1 + offset) % carrierPool.count]
-                let price = seededPrice("\(route.origin)-\(route.destination)-\(carrier)")
+        for sample in samples {
+            let routeId = Route(origin: "LAS", destination: sample.destination).id
+            for option in sample.options {
                 result.append(
                     Fare(
-                        id: id,
-                        routeId: route.id,
-                        price: price,
+                        id: result.count + 1,
+                        routeId: routeId,
+                        price: option.price,
                         currency: "USD",
-                        marketingCarrier: carrier,
-                        operatingCarrier: carrier,
-                        isOneworld: Oneworld.isOneworldFare(marketing: carrier, operating: carrier),
+                        marketingCarrier: option.airline,
+                        operatingCarrier: option.airline,
+                        isOneworld: Oneworld.isOneworldFare(marketing: option.airline, operating: option.airline),
                         departureDate: "2026-11-14",
-                        returnDate: "2026-11-24",
+                        returnDate: nil,
                         fetchedAt: now
                     )
                 )
-                id += 1
             }
         }
         return result
     }()
-
 }
-// Query helpers (cheapest, sorted, trend, filter) now live on FaresStore so
-// they work on real data too; FaresStore.preview() loads this sample data.

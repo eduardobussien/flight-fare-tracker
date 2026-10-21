@@ -2,9 +2,9 @@
 //  Models.swift
 //  FlightFareTracker
 //
-//  App data model, mirrored from the web app's lib/types.ts so both apps speak
-//  the same shapes (routes, fares). Plain value types for now; persistence
-//  (SwiftData) and networking (Travelpayouts) come later.
+//  The app's core value types: Route, Fare, PricePoint, plus date
+//  formatting. Shapes mirror the web app's lib/types.ts. Live fares arrive
+//  via TravelpayoutsService; saved history lives in FareSnapshot (SwiftData).
 //
 
 import Foundation
@@ -12,7 +12,7 @@ import Foundation
 /// A tracked origin→destination pair. Mirrors the web app's `Route`.
 struct Route: Identifiable, Hashable {
     let origin: String       // IATA code, e.g. "LAS"
-    let destination: String  // IATA code, e.g. "LPA"
+    let destination: String  // IATA code, e.g. "LAX"
     var active: Bool = true
 
     /// Stable identity derived from the pair itself (e.g. "LAS-LAX"), so it

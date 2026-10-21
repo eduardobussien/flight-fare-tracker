@@ -91,7 +91,22 @@ struct TravelpayoutsService {
         if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
             throw TravelpayoutsError.badStatus(http.statusCode)
         }
+        return try Self.normalize(data, requestedCurrency: currency, includeDestination: includeDestination)
+    }
 
+    /// Turn a raw prices_for_dates response into the app's routes and fares.
+    /// Pure (no network), so it can be unit-tested with fixture JSON.
+    /// - Keeps the cheapest fare per (destination, airline), so a oneworld
+    ///   carrier isn't dropped just because a budget carrier is cheaper there.
+    /// - Drops destinations `includeDestination` rejects.
+    /// - Orders destinations by their cheapest fare; ties break by airport
+    ///   code so the list order is stable between refreshes.
+    static func normalize(
+        _ data: Data,
+        requestedCurrency: String,
+        includeDestination: (String) -> Bool,
+        fetchedAt: Date = Date()
+    ) throws -> (routes: [Route], fares: [Fare]) {
         let decoded: PricesResponse
         do {
             decoded = try JSONDecoder().decode(PricesResponse.self, from: data)
@@ -100,9 +115,6 @@ struct TravelpayoutsService {
         }
         guard decoded.success else { throw TravelpayoutsError.apiUnsuccessful(decoded.error) }
 
-        // Keep the cheapest deal per (destination, airline), so a oneworld
-        // carrier isn't discarded just because a budget carrier is cheaper on
-        // the same route.
         var cheapestByKey: [String: Deal] = [:]
         for deal in decoded.data ?? [] where includeDestination(deal.destination) {
             let key = "\(deal.destination)|\(deal.airline ?? "?")"
@@ -110,28 +122,29 @@ struct TravelpayoutsService {
             cheapestByKey[key] = deal
         }
 
-        // Group by destination; order destinations by their cheapest fare.
         let byDestination = Dictionary(grouping: cheapestByKey.values, by: { $0.destination })
+        let cheapestPrice = byDestination.mapValues { deals in
+            deals.map(\.price).min() ?? .greatestFiniteMagnitude
+        }
         let orderedDestinations = byDestination.keys.sorted { lhs, rhs in
-            let lhsMin = byDestination[lhs]?.map(\.price).min() ?? .greatestFiniteMagnitude
-            let rhsMin = byDestination[rhs]?.map(\.price).min() ?? .greatestFiniteMagnitude
-            return lhsMin < rhsMin
+            let (lhsPrice, rhsPrice) = (cheapestPrice[lhs] ?? 0, cheapestPrice[rhs] ?? 0)
+            return lhsPrice != rhsPrice ? lhsPrice < rhsPrice : lhs < rhs
         }
 
-        let currencyCode = (decoded.currency ?? currency).uppercased()
-        let now = Date()
+        let currencyCode = (decoded.currency ?? requestedCurrency).uppercased()
         var routes: [Route] = []
         var fares: [Fare] = []
-        var fareId = 1
         for destination in orderedDestinations {
-            let deals = (byDestination[destination] ?? []).sorted { $0.price < $1.price }
+            let deals = (byDestination[destination] ?? []).sorted {
+                $0.price != $1.price ? $0.price < $1.price : ($0.airline ?? "") < ($1.airline ?? "")
+            }
             guard let first = deals.first else { continue }
             let route = Route(origin: first.origin, destination: destination)
             routes.append(route)
             for deal in deals {
                 fares.append(
                     Fare(
-                        id: fareId,
+                        id: fares.count + 1,
                         routeId: route.id,
                         price: deal.price,
                         currency: currencyCode,
@@ -140,10 +153,9 @@ struct TravelpayoutsService {
                         isOneworld: Oneworld.isOneworldFare(marketing: deal.airline, operating: deal.airline),
                         departureDate: deal.departure_at.map { String($0.prefix(10)) },
                         returnDate: deal.return_at.map { String($0.prefix(10)) },
-                        fetchedAt: now
+                        fetchedAt: fetchedAt
                     )
                 )
-                fareId += 1
             }
         }
         return (routes, fares)

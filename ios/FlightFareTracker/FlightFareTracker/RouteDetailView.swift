@@ -31,7 +31,7 @@ struct RouteDetailView: View {
                 Text("Price history")
             } footer: {
                 if let lowest = history.min(by: { $0.price < $1.price }), history.count >= 2 {
-                    Text("Cheapest price saved each day. Lowest: $\(Int(lowest.price)) on \(lowest.date.formatted(.dateTime.month(.abbreviated).day())).")
+                    Text("Each point is the cheapest fare to \(Airports.cityName(for: route.destination)) the app saw that day, for any travel date. Lowest: $\(Int(lowest.price)) on \(lowest.date.formatted(.dateTime.month(.abbreviated).day())).")
                 }
             }
 

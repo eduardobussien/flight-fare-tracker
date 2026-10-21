@@ -3,7 +3,8 @@
 //  FlightFareTracker
 //
 //  Place lookups for display and filtering:
-//  - `cityNames`: hand-picked display names (preferred, e.g. "Los Cabos").
+//  - `cityNames`: hand-picked display names that win over the bundled data
+//    (e.g. "Los Cabos" instead of "San Jose Del Cabo").
 //  - Places.json (bundled): every flightable airport and city code in the
 //    Americas → [country code, city name], generated from Travelpayouts'
 //    public airports/cities data. Anything not in it is outside the Americas.
@@ -24,7 +25,6 @@ enum Airports {
         "MSO": "Missoula", "BZN": "Bozeman",
         // Southwest / mountain
         "ELP": "El Paso", "TUS": "Tucson", "ABQ": "Albuquerque", "SAT": "San Antonio",
-        "ELM": "Elmira",
         // Texas / central
         "DFW": "Dallas", "DAL": "Dallas", "IAH": "Houston", "HOU": "Houston",
         "AUS": "Austin", "MSP": "Minneapolis", "MCI": "Kansas City", "STL": "St. Louis",
@@ -46,10 +46,6 @@ enum Airports {
         "CUN": "Cancún", "MEX": "Mexico City", "NAS": "Nassau",
         // Canada
         "YVR": "Vancouver", "YYZ": "Toronto", "YYC": "Calgary", "YUL": "Montreal",
-        // International hubs
-        "LON": "London", "LHR": "London", "LGW": "London", "CDG": "Paris",
-        "AMS": "Amsterdam", "FRA": "Frankfurt", "MAD": "Madrid", "BCN": "Barcelona",
-        "NRT": "Tokyo", "HND": "Tokyo",
     ]
 
     /// Americas places from the bundled Places.json: code → [country, city].

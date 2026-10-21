@@ -2,10 +2,10 @@
 //  FaresStore.swift
 //  FlightFareTracker
 //
-//  Observable source of truth for the UI. Loads cheapest deals from
-//  Travelpayouts and holds the resulting routes/fares plus loading/error
-//  state. The query helpers (cheapest, sorted, trend, filter) live here so
-//  they work identically on real data and on mock data (previews).
+//  Observable source of truth for the UI. Loads the cheapest deals out of
+//  Las Vegas from Travelpayouts, holds the routes/fares plus loading/error
+//  state, saves each fetch on the device (SwiftData) and reads it back as
+//  price history. Previews use sample data and no database.
 //
 
 import Foundation
@@ -66,15 +66,21 @@ final class FaresStore {
     /// Save this fetch as today's snapshot. Keeps one set per day (a later
     /// refresh the same day replaces it) and drops days past `historyDays`,
     /// so storage stays bounded no matter how often you refresh.
-    private func recordSnapshot(_ fares: [Fare]) {
+    /// (Internal rather than private so the unit tests can exercise it.)
+    func recordSnapshot(_ fares: [Fare]) {
         guard let modelContext, let fetchedAt = fares.first?.fetchedAt else { return }
         let calendar = Calendar.current
-        let startOfToday = calendar.startOfDay(for: fetchedAt)
-        let cutoff = calendar.date(byAdding: .day, value: -Self.historyDays, to: startOfToday) ?? startOfToday
+        let startOfDay = calendar.startOfDay(for: fetchedAt)
+        let startOfNextDay = calendar.date(byAdding: .day, value: 1, to: startOfDay) ?? startOfDay
+        let cutoff = calendar.date(byAdding: .day, value: -Self.historyDays, to: startOfDay) ?? startOfDay
         do {
+            // Replace only this fetch's own day (not later days, in case the
+            // clock or time zone moved backwards), and prune expired days.
             try modelContext.delete(
                 model: FareSnapshot.self,
-                where: #Predicate { $0.fetchedAt >= startOfToday || $0.fetchedAt < cutoff }
+                where: #Predicate {
+                    ($0.fetchedAt >= startOfDay && $0.fetchedAt < startOfNextDay) || $0.fetchedAt < cutoff
+                }
             )
             for fare in fares {
                 modelContext.insert(FareSnapshot(fare: fare))

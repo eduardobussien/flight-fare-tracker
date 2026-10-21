@@ -2,98 +2,173 @@
 
 [![CI](https://github.com/eduardobussien/flight-fare-tracker/actions/workflows/ci.yml/badge.svg)](https://github.com/eduardobussien/flight-fare-tracker/actions/workflows/ci.yml)
 
-A personal web app that tracks flight fares across the airports near **Cedar City, Utah**, saves the history over time, and surfaces the best options. It also flags **oneworld** flights (the owner earns oneworld points via Iberia). It's both a genuine personal tool and a portfolio piece.
+A personal tool (and portfolio piece) for finding cheap flights and watching how prices move over time. It flags **oneworld** fares, because the owner earns oneworld points with Iberia, so you can see where points are possible even when the cheapest fare is a budget airline.
 
-Instead of scraping travel sites, a scheduled job calls an aggregator flight API for a fixed set of routes and writes every result to a local SQLite database. The dashboard reads from that accumulated history, so opening the app is instant and free, and price *trends* become visible over time.
+The repo holds **two apps**:
 
-> **Status: Phase 0 complete.** Project scaffolded, SQLite wired up, and the flight provider returns **mock** data (no real API calls yet). See the build phases below.
+| | **iOS app** (`ios/`) | **Web app** (repo root) |
+|---|---|---|
+| What it shows | Cheapest one-way flights **out of Las Vegas (LAS)** to the US and the rest of the Americas | Fares from the airports near Cedar City, Utah |
+| Data | **Live**, from the Travelpayouts Flight Data API | **Mock** data for now (real fetch is the next step) |
+| Price history | Saved on the phone (SwiftData), one snapshot per day | Saved in SQLite; mock history via a backfill script |
+| Stack | SwiftUI, Swift Charts, SwiftData (iOS 18) | Next.js 16, TypeScript, SQLite, Tailwind, Recharts |
 
-## Tech stack
+---
 
-- **Next.js** (App Router, TypeScript): UI plus server-side API routes in one project. The flight API is only ever called server-side, so the key stays secret.
-- **SQLite** via `better-sqlite3`: one file, zero setup. The schema is vendor-neutral, so a later swap to Postgres stays trivial.
-- **Tailwind CSS** for styling.
-- Charting (Recharts) arrives in Phase 2.
+## iOS app
 
-## Project layout
+### What it does
+
+- **Cheap from LAS:** the cheapest one-way fare to every destination in the Americas, cheapest first, with a "cheapest right now" card at the top.
+- **oneworld visibility:** a destination whose cheapest fare is a budget airline also shows its cheapest oneworld option (for example `oneworld $110`). A toolbar toggle switches the whole list to oneworld-only prices.
+- **Detail screen:** every airline option for a destination, with travel dates and oneworld badges.
+- **Real price history:** each successful fetch is saved on the device. The detail screen charts the cheapest fare seen each day. Until two days are saved it says "Collecting price history" instead of drawing a chart.
+- **Built to be solid:** loading, error and empty states; pull to refresh; an error banner if a refresh fails over older prices; VoiceOver labels on rows, cards and the chart.
+
+### Why Las Vegas and the Americas?
+
+The original plan was Cedar City-area airports to the Canary Islands. Testing the free API showed it only has *cached* prices for routes people actually search: Las Vegas or Cedar City to the Canaries returned nothing. Popular routes out of Las Vegas return plenty of real fares, so the app looks at where you can fly cheaply from Vegas, limited to the US and the Americas.
+
+### How it works
 
 ```
-app/
-  page.tsx            Phase 0 dashboard, reads routes/fares from SQLite (server component)
-  api/health/route.ts GET /api/health, a DB sanity summary as JSON
-lib/
-  db.ts               SQLite connection, schema bootstrap, row/app mappers
-  schema.ts           Canonical schema (single source of truth)
-  types.ts            App-normalized shapes (Route, Fare, Airport, ...)
-  repository.ts       The query layer, where all SQL lives
-  flightProvider.ts   The provider boundary, returns normalized Fare[] (MOCK in Phase 0)
-  oneworld.ts         oneworld carrier list plus is-oneworld checks
-  seedData.ts         Origins, destinations, and airport metadata (data, not hardcoded)
-scripts/
-  seed.ts             `npm run db:seed`, seeds routes and airports
-  fetchMock.ts        `npm run fetch:mock`, runs the (mock) fetch job and persists fares
-tests/                `npm test`, unit tests for the pure logic (node:test)
-data/                 SQLite file lives here (git-ignored; created on first run)
+TravelpayoutsService  → fetches cheapest one-way deals out of LAS (token in a header)
+        │                keeps the cheapest fare per destination + airline,
+        │                drops destinations outside the Americas (Places.json)
+        ▼
+FaresStore (@Observable) → holds routes/fares + loading/error state for the UI
+        │                  saves each fetch as today's FareSnapshot rows (SwiftData)
+        ▼
+ContentView / RouteDetailView → list, filter, detail, history chart
 ```
 
-## Getting started
+Things worth knowing about the data:
 
-Requires Node 18+ (developed on Node 24).
+- **Prices are cached, not live quotes.** Travelpayouts reports prices people recently found; a fare may no longer be bookable at that price.
+- **Each fare has its own travel date.** Fares are the cheapest the cache has *for any date*, so two prices in the list can be for different days.
+- **The history chart** plots the cheapest fare to that city the app saw on each day, for any travel date. It is not one specific flight's price over time.
+- **History only grows on days the app is opened.** One snapshot per day is kept (a later refresh the same day replaces it), and days older than 180 are deleted.
+- **oneworld is detected by airline code** (`Oneworld.swift`). The API returns one airline per fare, so codeshares aren't visible.
+
+### Setup
+
+Requires a Mac with **Xcode 16+** (iOS 18 SDK).
+
+1. Get a free Travelpayouts token: sign up at [travelpayouts.com](https://www.travelpayouts.com) (no card needed), then **Profile → API token**.
+2. Copy `ios/Secrets.example.swift` to `ios/FlightFareTracker/FlightFareTracker/Secrets.swift` and paste the token. That file is git-ignored, so the token never reaches GitHub; the project won't build without it.
+3. Open `ios/FlightFareTracker/FlightFareTracker.xcodeproj`, choose an iPhone simulator, and Run.
+
+### Tests
+
+Unit tests (Swift Testing) live in `ios/FlightFareTracker/FlightFareTrackerTests/` and need no network or token. They cover date formatting, the Americas filter and city names, oneworld matching, turning API responses into routes and fares (from fixture JSON), and the price-history rules (against an in-memory database). Run them with **⌘U** in Xcode, or:
+
+```bash
+cd ios/FlightFareTracker
+xcodebuild test -scheme FlightFareTracker -destination 'platform=iOS Simulator,name=iPhone 16'
+```
+
+### Layout
+
+```
+ios/
+  Secrets.example.swift      Template for the git-ignored Secrets.swift
+  tools/gen_places.py        Regenerates Places.json from Travelpayouts' public data
+  FlightFareTracker/FlightFareTracker/
+    FlightFareTrackerApp.swift  App entry; creates the database and the store
+    TravelpayoutsService.swift  All network access + response normalization
+    FaresStore.swift            UI state, saving history, all fare queries
+    FareSnapshot.swift          SwiftData model: one saved fare from one fetch
+    Models.swift                Route, Fare, PricePoint, date formatting
+    Airports.swift              City names + "is this in the Americas?"
+    Places.json                 Americas airport/city codes → country, city (generated)
+    Oneworld.swift              oneworld member airlines
+    ContentView.swift           Main list, hero card, oneworld toggle
+    RouteDetailView.swift       Fares for one destination + history chart
+    OneworldBadge.swift         Shared oneworld pill
+    MockData.swift              Fixed sample data for SwiftUI previews only
+  FlightFareTracker/FlightFareTrackerTests/
+    LookupTests.swift           Dates, Americas filter, city names, oneworld
+    NormalizeTests.swift        API JSON → routes/fares (fixtures, no network)
+    PriceHistoryTests.swift     Saving snapshots and reading history (in-memory)
+```
+
+---
+
+## Web app
+
+> **Status:** Phases 0 and 2 are done on **mock** data: SQLite storage, a dashboard with a cheapest-now card, per-route cheapest fares with oneworld badges, a fare calendar and a price-trend chart. Fetching real fares (Phase 1) is next.
+
+### Setup
+
+Requires Node 18+ (CI runs Node 22).
 
 ```bash
 npm install
 ```
 
-### Environment
-
-Configuration lives in `.env.local` (git-ignored, never commit it). Create it with:
+Create `.env.local` (git-ignored):
 
 ```
-# Skyscanner via RapidAPI. Paste your key here. Unused in Phase 0 (mock data).
-RAPIDAPI_KEY=your-rapidapi-key-here
-
-# "mock" (default) = fake fares, no network. "live" = real provider (Phase 1+).
+# "mock" (default) = generated fares, no network. "live" = real provider (not built yet).
 FLIGHT_PROVIDER_MODE=mock
+
+# Travelpayouts token, for when the real fetch is built.
+TRAVELPAYOUTS_TOKEN=your-token-here
 
 # Optional: override the SQLite location (defaults to ./data/flight-fares.db)
 # FLIGHT_FARE_DB_PATH=./data/flight-fares.db
 ```
 
-### Run it (Phase 0)
+Then:
 
 ```bash
-npm run db:seed      # seed routes (CDC/SGU/SLC/LAS x LPA/TFN) and airports
-npm run fetch:mock   # write mock fares for every active route
-npm run dev          # start the app at http://localhost:3000
+npm run db:seed        # seed routes (CDC/SGU/SLC/LAS x LPA/TFN) and airports
+npm run fetch:mock     # write one set of mock fares for every route
+npm run backfill:mock  # optional: add 14 days of mock history so the trend chart has data
+npm run dev            # http://localhost:3000  (JSON summary at /api/health)
 ```
 
-Open <http://localhost:3000> to see the dashboard, or hit <http://localhost:3000/api/health> for a JSON summary.
-
-Run `npm run fetch:mock` again (say, on another day) to accumulate a second set of timestamped fare rows per route. That history is what powers the trend chart later.
-
-### Tests
+Quality checks (the same ones CI runs):
 
 ```bash
-npm test
+npm run typecheck && npm run lint && npm test && npm run build
 ```
 
-Unit tests (Node's built-in `node:test`, no extra dependencies) cover the oneworld matching logic and the mock provider's output contract.
+### Layout
 
-## Data model
+```
+app/
+  page.tsx                 Dashboard (server component reading SQLite)
+  components/PriceTrendSparkline.tsx  Trend chart (client component, Recharts)
+  api/health/route.ts      GET /api/health, a JSON summary of the database
+lib/
+  db.ts, schema.ts         SQLite connection and the canonical schema
+  repository.ts            All SQL queries
+  flightProvider.ts        Provider boundary; returns normalized fares (mock today)
+  oneworld.ts              oneworld member airlines
+  seedData.ts              Origins, destinations, airport metadata
+  types.ts                 Shared app shapes
+  config.ts, skyscanner.ts Earlier Sky Scrapper (RapidAPI) attempt, unused (see below)
+scripts/                   seed, fetchMock, backfillMock, resolveAirports
+tests/                     Unit tests (node:test) for oneworld logic and the mock provider
+```
 
-`routes` (origin to destination, plus an active flag), `fares` (price, currency, marketing/operating carrier, `is_oneworld`, departure/return date, `fetched_at`), and an optional `airports` table (coordinates plus drive-minutes-from-Cedar-City) for the drive-time "true cost" stretch feature. The full schema is in [`lib/schema.ts`](lib/schema.ts).
+### Note on the real-data step
 
-## Design principles
+A first attempt targeted Sky Scrapper on RapidAPI (`lib/config.ts`, `lib/skyscanner.ts`, `scripts/resolveAirports.ts`, and the `sky_id`/`entity_id` airport columns). It was dropped because RapidAPI requires a credit card. The plan is to use Travelpayouts instead, as the iOS app does, and to remove the Sky Scrapper code then. The iOS findings apply here too: the free data only covers routes people search, so the web app's Cedar City → Canary Islands routes will need rethinking.
 
-- The flight API key is **never** exposed client-side. All provider calls are server-side.
-- The DB **is** the cache, so live API calls are minimized to stay inside the free tier.
-- All provider access sits behind `lib/flightProvider.ts`, so swapping providers touches one file.
-- Fares are normalized into the app's own shape at the boundary. The rest of the app never sees raw API JSON.
+### Roadmap
 
-## Build phases
+- **Phase 0, Setup** ✅ Next.js + TypeScript, SQLite schema, mock provider.
+- **Phase 1, Real fetch:** Travelpayouts provider in `lib/flightProvider.ts`, persist real fares.
+- **Phase 2, Dashboard** ✅ cheapest-now card, fare calendar, price-trend chart.
+- **Phase 3, oneworld:** oneworld toggle across the dashboard (badges already exist).
+- **Phase 4, Automate:** scheduled fetch so history builds up on its own.
 
-- **Phase 0, Setup** ✅ Next.js + TS, SQLite + schema, `.env.local`, provider returns mock data.
-- **Phase 1, Real fetch:** implement the real Skyscanner call inside `flightProvider.ts`, then persist real fares.
-- **Phase 2, Dashboard:** fare calendar, price-trend chart, cheapest-now summary.
-- **Phase 3, oneworld:** oneworld toggle across the dashboard.
-- **Phase 4, Automate:** scheduled fetch so history accumulates unattended.
+---
+
+## Security
+
+- API tokens live only in git-ignored files: `.env.local` for the web app, `Secrets.swift` for iOS.
+- The web app calls providers only from the server, so the token never reaches the browser.
+- The iOS app sends the token in a request header rather than the URL, so it isn't stored in the URL cache.

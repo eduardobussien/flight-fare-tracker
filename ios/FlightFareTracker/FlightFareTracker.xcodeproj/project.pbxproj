@@ -6,7 +6,18 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXContainerItemProxy section */
+		A1F0000000000000000000A3 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = E8C71062305CB68C008D54D5 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = E8C71069305CB68C008D54D5;
+			remoteInfo = FlightFareTracker;
+		};
+/* End PBXContainerItemProxy section */
+
 /* Begin PBXFileReference section */
+		A1F0000000000000000000A1 /* FlightFareTrackerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = FlightFareTrackerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		E8C7106A305CB68C008D54D5 /* FlightFareTracker.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = FlightFareTracker.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -16,10 +27,22 @@
 			path = FlightFareTracker;
 			sourceTree = "<group>";
 		};
+		A1F0000000000000000000A2 /* FlightFareTrackerTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = FlightFareTrackerTests;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		E8C71067305CB68C008D54D5 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A1F0000000000000000000A6 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -33,6 +56,7 @@
 			isa = PBXGroup;
 			children = (
 				E8C7106C305CB68C008D54D5 /* FlightFareTracker */,
+				A1F0000000000000000000A2 /* FlightFareTrackerTests */,
 				E8C7106B305CB68C008D54D5 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -41,6 +65,7 @@
 			isa = PBXGroup;
 			children = (
 				E8C7106A305CB68C008D54D5 /* FlightFareTracker.app */,
+				A1F0000000000000000000A1 /* FlightFareTrackerTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -70,6 +95,29 @@
 			productReference = E8C7106A305CB68C008D54D5 /* FlightFareTracker.app */;
 			productType = "com.apple.product-type.application";
 		};
+		A1F0000000000000000000A8 /* FlightFareTrackerTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A1F0000000000000000000A9 /* Build configuration list for PBXNativeTarget "FlightFareTrackerTests" */;
+			buildPhases = (
+				A1F0000000000000000000A5 /* Sources */,
+				A1F0000000000000000000A6 /* Frameworks */,
+				A1F0000000000000000000A7 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A1F0000000000000000000A4 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				A1F0000000000000000000A2 /* FlightFareTrackerTests */,
+			);
+			name = FlightFareTrackerTests;
+			packageProductDependencies = (
+			);
+			productName = FlightFareTrackerTests;
+			productReference = A1F0000000000000000000A1 /* FlightFareTrackerTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -82,6 +130,10 @@
 				TargetAttributes = {
 					E8C71069305CB68C008D54D5 = {
 						CreatedOnToolsVersion = 16.2;
+					};
+					A1F0000000000000000000A8 = {
+						CreatedOnToolsVersion = 16.2;
+						TestTargetID = E8C71069305CB68C008D54D5;
 					};
 				};
 			};
@@ -100,12 +152,20 @@
 			projectRoot = "";
 			targets = (
 				E8C71069305CB68C008D54D5 /* FlightFareTracker */,
+				A1F0000000000000000000A8 /* FlightFareTrackerTests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		E8C71068305CB68C008D54D5 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A1F0000000000000000000A7 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -122,7 +182,24 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A1F0000000000000000000A5 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		A1F0000000000000000000A4 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = E8C71069305CB68C008D54D5 /* FlightFareTracker */;
+			targetProxy = A1F0000000000000000000A3 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+
 
 /* Begin XCBuildConfiguration section */
 		E8C71076305CB690008D54D5 /* Debug */ = {
@@ -302,6 +379,44 @@
 			};
 			name = Release;
 		};
+		A1F0000000000000000000AA /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 7BD6547VQ9;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.2;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = eduardobussien.FlightFareTrackerTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/FlightFareTracker.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/FlightFareTracker";
+			};
+			name = Debug;
+		};
+		A1F0000000000000000000AB /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 7BD6547VQ9;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.2;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = eduardobussien.FlightFareTrackerTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/FlightFareTracker.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/FlightFareTracker";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -319,6 +434,15 @@
 			buildConfigurations = (
 				E8C71079305CB690008D54D5 /* Debug */,
 				E8C7107A305CB690008D54D5 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A1F0000000000000000000A9 /* Build configuration list for PBXNativeTarget "FlightFareTrackerTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A1F0000000000000000000AA /* Debug */,
+				A1F0000000000000000000AB /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
