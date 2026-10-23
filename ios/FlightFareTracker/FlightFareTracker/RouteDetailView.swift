@@ -13,11 +13,19 @@ import Charts
 struct RouteDetailView: View {
     @Environment(FaresStore.self) private var store
     let route: Route
+    /// The same filter as the list (airport, oneworld, trip length).
+    var filter = FareFilter()
+
+    /// e.g. "Vegas → Los Angeles".
+    private var title: String {
+        let from = HomeAirport(code: route.origin)?.shortName ?? route.origin
+        return "\(from) → \(Airports.cityName(for: route.destination))"
+    }
 
     var body: some View {
         // Read once per render: history is a database fetch.
-        let fares = store.sortedFares(for: route)
-        let history = store.priceHistory(for: route)
+        let fares = store.sortedFares(for: route, matching: filter)
+        let history = store.priceHistory(for: route, matching: filter)
 
         List {
             Section {
@@ -31,7 +39,7 @@ struct RouteDetailView: View {
                 Text("Price history")
             } footer: {
                 if let lowest = history.min(by: { $0.price < $1.price }), history.count >= 2 {
-                    Text("Each point is the cheapest fare to \(Airports.cityName(for: route.destination)) the app saw that day, for any travel date. Lowest: $\(Int(lowest.price)) on \(lowest.date.formatted(.dateTime.month(.abbreviated).day())).")
+                    Text("Each point is the cheapest fare to \(Airports.cityName(for: route.destination)) the app saw that day (round trips of \(nightsRangeText(filter.nights)), any travel date). Lowest: $\(Int(lowest.price)) on \(lowest.date.formatted(.dateTime.month(.abbreviated).day())).")
                 }
             }
 
@@ -40,10 +48,10 @@ struct RouteDetailView: View {
                     FareRow(fare: fare)
                 }
             } header: {
-                Text(fares.isEmpty ? "No fares yet" : "\(fares.count) fares")
+                Text(fares.isEmpty ? "No round trips for \(nightsRangeText(filter.nights))" : "\(fares.count) round \(fares.count == 1 ? "trip" : "trips") · \(nightsRangeText(filter.nights))")
             }
         }
-        .navigationTitle(Airports.cityName(for: route.destination))
+        .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -119,37 +127,57 @@ private struct FareRow: View {
     let fare: Fare
 
     var body: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(fare.marketingCarrier ?? "—")
-                    .font(.subheadline)
-                    .bold()
-                if let departure = DateDisplay.pretty(fare.departureDate) {
-                    Text(departure + (DateDisplay.pretty(fare.returnDate).map { " → \($0)" } ?? ""))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(fare.marketingCarrier ?? "—")
+                        .font(.subheadline)
+                        .bold()
+                    if let dates = fare.tripDates {
+                        Text(nightsText(fare.nights).map { "\(dates) · \($0)" } ?? dates)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                Spacer()
+                VStack(alignment: .trailing, spacing: 4) {
+                    Text(fare.formattedPrice)
+                        .font(.headline)
+                        .monospacedDigit()
+                    if fare.isOneworld {
+                        OneworldBadge()
+                    }
                 }
             }
-            Spacer()
-            VStack(alignment: .trailing, spacing: 4) {
-                Text(fare.formattedPrice)
-                    .font(.headline)
-                    .monospacedDigit()
-                if fare.isOneworld {
-                    OneworldBadge()
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(accessibilityLabel)
+
+            HStack {
+                if let seenOn = fare.seenOn {
+                    Text("Price seen \(DateDisplay.monthDay(seenOn))")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                if let url = fare.checkURL {
+                    Link(destination: url) {
+                        Text("Check price \(Image(systemName: "arrow.up.right"))")
+                            .font(.caption)
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityHint("Opens this search on Aviasales to see the current price")
                 }
             }
         }
         .padding(.vertical, 2)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(accessibilityLabel)
     }
 
     private var accessibilityLabel: String {
-        var parts = [fare.marketingCarrier ?? "Unknown airline", fare.formattedPrice]
-        if let departure = DateDisplay.pretty(fare.departureDate) { parts.append("departs \(departure)") }
-        if let ret = DateDisplay.pretty(fare.returnDate) { parts.append("returns \(ret)") }
+        var parts = [fare.marketingCarrier ?? "Unknown airline", "round trip \(fare.formattedPrice)"]
+        if let dates = fare.tripDates { parts.append(dates) }
+        if let nights = nightsText(fare.nights) { parts.append(nights) }
         if fare.isOneworld { parts.append("oneworld") }
+        if let seenOn = fare.seenOn { parts.append("price seen \(DateDisplay.monthDay(seenOn))") }
         return parts.joined(separator: ", ")
     }
 }

@@ -55,11 +55,12 @@ struct TravelpayoutsService {
         let airline: String?
         let price: Double
         let transfers: Int?
+        let link: String?   // e.g. "/search/LAS1311LAX16111?…&search_date=15102026…"
     }
 
     // MARK: Public API
 
-    /// Cheapest one-way deals out of `origin`, cheapest destination first,
+    /// Cheapest round-trip deals out of `origin`, cheapest destination first,
     /// limited to destinations `includeDestination` accepts (the Americas).
     /// Returns matching Route/Fare arrays (Fare.routeId == Route.id, a stable
     /// "ORIGIN-DEST" key).
@@ -77,7 +78,7 @@ struct TravelpayoutsService {
         components.queryItems = [
             URLQueryItem(name: "origin", value: origin),
             URLQueryItem(name: "currency", value: currency),
-            URLQueryItem(name: "one_way", value: "true"),
+            URLQueryItem(name: "one_way", value: "false"),   // round trips only
             URLQueryItem(name: "sorting", value: "price"),
             URLQueryItem(name: "limit", value: String(limit)),
         ]
@@ -98,7 +99,8 @@ struct TravelpayoutsService {
     /// Pure (no network), so it can be unit-tested with fixture JSON.
     /// - Keeps the cheapest fare per (destination, airline), so a oneworld
     ///   carrier isn't dropped just because a budget carrier is cheaper there.
-    /// - Drops destinations `includeDestination` rejects.
+    /// - Drops destinations `includeDestination` rejects, and any deal without
+    ///   a return date (the app shows round trips only).
     /// - Orders destinations by their cheapest fare; ties break by airport
     ///   code so the list order is stable between refreshes.
     static func normalize(
@@ -116,7 +118,7 @@ struct TravelpayoutsService {
         guard decoded.success else { throw TravelpayoutsError.apiUnsuccessful(decoded.error) }
 
         var cheapestByKey: [String: Deal] = [:]
-        for deal in decoded.data ?? [] where includeDestination(deal.destination) {
+        for deal in decoded.data ?? [] where deal.return_at != nil && includeDestination(deal.destination) {
             let key = "\(deal.destination)|\(deal.airline ?? "?")"
             if let existing = cheapestByKey[key], existing.price <= deal.price { continue }
             cheapestByKey[key] = deal
@@ -153,11 +155,26 @@ struct TravelpayoutsService {
                         isOneworld: Oneworld.isOneworldFare(marketing: deal.airline, operating: deal.airline),
                         departureDate: deal.departure_at.map { String($0.prefix(10)) },
                         returnDate: deal.return_at.map { String($0.prefix(10)) },
-                        fetchedAt: fetchedAt
+                        fetchedAt: fetchedAt,
+                        seenOn: deal.link.flatMap(Self.searchDate(fromLink:)),
+                        checkURL: deal.link.flatMap { URL(string: "https://www.aviasales.com" + $0) }
                     )
                 )
             }
         }
         return (routes, fares)
+    }
+
+    /// The day the price was found, from the link's `search_date=DDMMYYYY`.
+    static func searchDate(fromLink link: String) -> Date? {
+        guard let value = URLComponents(string: "https://x" + link)?
+            .queryItems?.first(where: { $0.name == "search_date" })?.value,
+              value.count == 8,
+              let day = Int(value.prefix(2)),
+              let month = Int(value.dropFirst(2).prefix(2)),
+              let year = Int(value.suffix(4)) else { return nil }
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC")!
+        return utc.date(from: DateComponents(year: year, month: month, day: day))
     }
 }

@@ -8,7 +8,7 @@ The repo holds **two apps**:
 
 | | **iOS app** (`ios/`) | **Web app** (repo root) |
 |---|---|---|
-| What it shows | Cheapest one-way flights **out of Las Vegas (LAS)** to the US and the rest of the Americas | Fares from the airports near Cedar City, Utah |
+| What it shows | Cheapest **round trips** from **Las Vegas, St. George and Cedar City** to the US and the rest of the Americas | Fares from the airports near Cedar City, Utah |
 | Data | **Live**, from the Travelpayouts Flight Data API | **Mock** data for now (real fetch is the next step) |
 | Price history | Saved on the phone (SwiftData), one snapshot per day | Saved in SQLite; mock history via a backfill script |
 | Stack | SwiftUI, Swift Charts, SwiftData (iOS 18) | Next.js 16, TypeScript, SQLite, Tailwind, Recharts |
@@ -19,24 +19,26 @@ The repo holds **two apps**:
 
 ### What it does
 
-- **Cheap from LAS:** the cheapest one-way fare to every destination in the Americas, cheapest first, with a "cheapest right now" card at the top.
+- **Cheap round trips from home:** the cheapest round trip to every destination in the Americas from Las Vegas (purple), St. George (orange) and Cedar City (teal), cheapest first, with each trip's dates and number of nights. A filter shows one airport or all, and a card at the top highlights the cheapest trip.
+- **Trip length filter:** only show trips of a length you'd actually take (default 2–14 nights), with quick picks for a weekend, long weekend, about a week, or up to 2 weeks. It applies everywhere, including the price-history chart.
+- **Prices you can check:** each fare shows the day its price was seen and a **Check price** button that opens that exact search on Aviasales, because cached prices (especially budget-airline ones) can be gone by now.
 - **oneworld visibility:** a destination whose cheapest fare is a budget airline also shows its cheapest oneworld option (for example `oneworld $110`). A toolbar toggle switches the whole list to oneworld-only prices.
 - **Detail screen:** every airline option for a destination, with travel dates and oneworld badges.
 - **Real price history:** each successful fetch is saved on the device. The detail screen charts the cheapest fare seen each day. Until two days are saved it says "Collecting price history" instead of drawing a chart.
 - **Built to be solid:** loading, error and empty states; pull to refresh; an error banner if a refresh fails over older prices; VoiceOver labels on rows, cards and the chart.
 
-### Why Las Vegas and the Americas?
+### Why these airports and the Americas?
 
-The original plan was Cedar City-area airports to the Canary Islands. Testing the free API showed it only has *cached* prices for routes people actually search: Las Vegas or Cedar City to the Canaries returned nothing. Popular routes out of Las Vegas return plenty of real fares, so the app looks at where you can fly cheaply from Vegas, limited to the US and the Americas.
+The original plan was Cedar City-area airports to the Canary Islands. Testing the free API showed it only has *cached* prices for routes people actually search: Las Vegas or Cedar City to the Canaries returned nothing. Popular routes out of Las Vegas return plenty of real fares, so the app focuses on cheap round trips to the US and the Americas. St. George and Cedar City are included because they're closest to home: St. George has a few (pricier) trips, and Cedar City usually has none, which the app says plainly instead of showing an empty list.
 
 ### How it works
 
 ```
-TravelpayoutsService  → fetches cheapest one-way deals out of LAS (token in a header)
+TravelpayoutsService  → fetches cheapest round trips from LAS, SGU and CDC (token in a header)
         │                keeps the cheapest fare per destination + airline,
         │                drops destinations outside the Americas (Places.json)
         ▼
-FaresStore (@Observable) → holds routes/fares + loading/error state for the UI
+FaresStore (@Observable) → loads all airports at once; one failing doesn't hide the others
         │                  saves each fetch as today's FareSnapshot rows (SwiftData)
         ▼
 ContentView / RouteDetailView → list, filter, detail, history chart
@@ -44,7 +46,8 @@ ContentView / RouteDetailView → list, filter, detail, history chart
 
 Things worth knowing about the data:
 
-- **Prices are cached, not live quotes.** Travelpayouts reports prices people recently found; a fare may no longer be bookable at that price.
+- **Prices are cached, not live quotes.** Travelpayouts reports prices people recently found (the app shows the day). A fare may no longer be bookable at that price; **Check price** shows the current one. Budget airlines (Frontier, Allegiant…) charge extra for bags and seats.
+- **Round trips only.** Fares without a return date are dropped. Occasionally the return flight leaves from a different airport in the same area (e.g. Santa Ana instead of LAX); the Aviasales page shows the full itinerary.
 - **Each fare has its own travel date.** Fares are the cheapest the cache has *for any date*, so two prices in the list can be for different days.
 - **The history chart** plots the cheapest fare to that city the app saw on each day, for any travel date. It is not one specific flight's price over time.
 - **History only grows on days the app is opened.** One snapshot per day is kept (a later refresh the same day replaces it), and days older than 180 are deleted.
@@ -79,15 +82,17 @@ ios/
     FaresStore.swift            UI state, saving history, all fare queries
     FareSnapshot.swift          SwiftData model: one saved fare from one fetch
     Models.swift                Route, Fare, PricePoint, date formatting
+    HomeAirport.swift           Vegas / St. George / Cedar City: names, colors, tag
     Airports.swift              City names + "is this in the Americas?"
     Places.json                 Americas airport/city codes → country, city (generated)
     Oneworld.swift              oneworld member airlines
-    ContentView.swift           Main list, hero card, oneworld toggle
+    ContentView.swift           Main list, airport filter, hero card, oneworld toggle
     RouteDetailView.swift       Fares for one destination + history chart
     OneworldBadge.swift         Shared oneworld pill
     MockData.swift              Fixed sample data for SwiftUI previews only
   FlightFareTracker/FlightFareTrackerTests/
     LookupTests.swift           Dates, Americas filter, city names, oneworld
+    FareFilterTests.swift       Airport / oneworld / trip-length filter, incl. history
     NormalizeTests.swift        API JSON → routes/fares (fixtures, no network)
     PriceHistoryTests.swift     Saving snapshots and reading history (in-memory)
 ```

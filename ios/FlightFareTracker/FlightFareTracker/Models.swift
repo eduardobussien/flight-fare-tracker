@@ -22,7 +22,7 @@ struct Route: Identifiable, Hashable {
 
 /// A normalized fare quote. Mirrors the web app's `Fare`.
 struct Fare: Identifiable, Hashable {
-    let id: Int
+    var id: Int
     let routeId: Route.ID
     let price: Double
     let currency: String
@@ -32,6 +32,10 @@ struct Fare: Identifiable, Hashable {
     let departureDate: String?   // ISO "yyyy-MM-dd"
     let returnDate: String?
     let fetchedAt: Date
+    /// The day someone's search found this price (the data is cached, not live).
+    var seenOn: Date? = nil
+    /// Opens this exact search on Aviasales to check the current price.
+    var checkURL: URL? = nil
 }
 
 extension Fare {
@@ -42,6 +46,46 @@ extension Fare {
         formatter.currencyCode = currency
         formatter.maximumFractionDigits = 0
         return formatter.string(from: NSNumber(value: price)) ?? "\(Int(price)) \(currency)"
+    }
+
+    /// The airport the trip leaves from (the part of routeId before "-").
+    var homeAirport: HomeAirport? {
+        routeId.split(separator: "-").first.flatMap { HomeAirport(code: String($0)) }
+    }
+
+    /// Nights between departure and return, or nil if either date is missing.
+    var nights: Int? {
+        DateDisplay.days(from: departureDate, to: returnDate)
+    }
+
+    /// "Fri, Nov 13 → Mon, Nov 16", or just the departure for a one-way.
+    var tripDates: String? {
+        guard let departure = DateDisplay.weekdayShort(departureDate) else { return nil }
+        guard let back = DateDisplay.weekdayShort(returnDate) else { return departure }
+        return "\(departure) → \(back)"
+    }
+}
+
+/// What the user wants to see: which home airport, oneworld only or not, and
+/// how long a trip (in nights). Every list, card, detail screen and history
+/// chart applies the same filter, so they always agree.
+struct FareFilter: Hashable {
+    /// nil = all home airports.
+    var airport: HomeAirport? = nil
+    var oneworldOnly = false
+    /// Allowed trip length in nights; nil = any length.
+    var nights: ClosedRange<Int>? = nil
+
+    /// Trip lengths offered in the filter (the API rarely has longer trips).
+    static let nightsLimit = 0...30
+
+    func matches(_ fare: Fare) -> Bool {
+        if oneworldOnly && !fare.isOneworld { return false }
+        if let airport, fare.homeAirport != airport { return false }
+        if let nights {
+            guard let tripNights = fare.nights, nights.contains(tripNights) else { return false }
+        }
+        return true
     }
 }
 
@@ -73,10 +117,45 @@ enum DateDisplay {
         return formatter
     }()
 
+    private static let weekday: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.setLocalizedDateFormatFromTemplate("EEEMMMd")
+        formatter.timeZone = TimeZone(identifier: "UTC")
+        return formatter
+    }()
+
     /// "2026-11-11" → "Nov 11, 2026". Returns the input unchanged if unparseable.
     static func pretty(_ iso: String?) -> String? {
         guard let iso else { return nil }
         guard let date = parser.date(from: iso) else { return iso }
         return display.string(from: date)
+    }
+
+    private static let monthDay: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.setLocalizedDateFormatFromTemplate("MMMd")
+        formatter.timeZone = TimeZone(identifier: "UTC")
+        return formatter
+    }()
+
+    /// A UTC calendar day (like Fare.seenOn) → "Oct 15".
+    static func monthDay(_ date: Date) -> String {
+        monthDay.string(from: date)
+    }
+
+    /// "2026-11-13" → "Fri, Nov 13". Nil if missing or unparseable.
+    static func weekdayShort(_ iso: String?) -> String? {
+        guard let iso, let date = parser.date(from: iso) else { return nil }
+        return weekday.string(from: date)
+    }
+
+    /// Whole days between two ISO dates ("2026-11-13" → "2026-11-16" is 3).
+    static func days(from start: String?, to end: String?) -> Int? {
+        guard let start, let end,
+              let startDate = parser.date(from: start),
+              let endDate = parser.date(from: end) else { return nil }
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC")!
+        return utc.dateComponents([.day], from: startDate, to: endDate).day
     }
 }

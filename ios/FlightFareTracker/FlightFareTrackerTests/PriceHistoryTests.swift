@@ -26,6 +26,7 @@ struct PriceHistoryTests {
 
     private let lax = Route(origin: "LAS", destination: "LAX")
     private let sfo = Route(origin: "LAS", destination: "SFO")
+    private let stGeorgeToDenver = Route(origin: "SGU", destination: "DEN")
 
     /// Noon on the day `daysAgo` days before today (local calendar).
     private func day(_ daysAgo: Int, hour: Int = 12) -> Date {
@@ -76,6 +77,22 @@ struct PriceHistoryTests {
         store.recordSnapshot([fare(lax, "F9", 22, at: day(0))])
 
         #expect(store.priceHistory(for: lax).map(\.price) == [22])
+    }
+
+    @Test func refreshingOneAirportKeepsTheOthersSavedToday() throws {
+        // Morning: both airports load. Afternoon: only Vegas loads (St. George failed).
+        store.recordSnapshot([fare(lax, "F9", 60, at: day(0, hour: 9)), fare(stGeorgeToDenver, "UA", 412, at: day(0, hour: 9))])
+        store.recordSnapshot([fare(lax, "F9", 55, at: day(0, hour: 15))], homeAirports: ["LAS"])
+
+        #expect(store.priceHistory(for: lax).map(\.price) == [55])
+        #expect(store.priceHistory(for: stGeorgeToDenver).map(\.price) == [412])
+    }
+
+    @Test func anAirportThatNowHasNoFaresHasTodayCleared() throws {
+        store.recordSnapshot([fare(stGeorgeToDenver, "UA", 412, at: day(0, hour: 9))])
+        store.recordSnapshot([], homeAirports: ["SGU"])
+
+        #expect(store.priceHistory(for: stGeorgeToDenver).isEmpty)
     }
 
     @Test func historyIsPerRoute() throws {

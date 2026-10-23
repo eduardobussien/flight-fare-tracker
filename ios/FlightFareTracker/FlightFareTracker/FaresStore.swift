@@ -2,8 +2,9 @@
 //  FaresStore.swift
 //  FlightFareTracker
 //
-//  Observable source of truth for the UI. Loads the cheapest deals out of
-//  Las Vegas from Travelpayouts, holds the routes/fares plus loading/error
+//  Observable source of truth for the UI. Loads the cheapest round trips from
+//  each home airport (Vegas, St. George, Cedar City) via Travelpayouts, holds
+//  the routes/fares plus loading/error
 //  state, saves each fetch on the device (SwiftData) and reads it back as
 //  price history. Previews use sample data and no database.
 //
@@ -38,7 +39,9 @@ final class FaresStore {
         self.modelContext = modelContext
     }
 
-    /// Fetch the cheapest real deals out of LAS.
+    /// Fetch the cheapest round trips from every home airport at once.
+    /// Airports that load are shown even if another fails; an airport that
+    /// fails keeps its earlier prices and is named in `errorMessage`.
     func load() async {
         // One fetch at a time: .task, pull-to-refresh, and Retry can all fire,
         // and overlapping requests would race to overwrite each other.
@@ -48,40 +51,87 @@ final class FaresStore {
             isLoading = false
             hasLoaded = true
         }
-        do {
-            let result = try await service.cheapestDeals()
-            routes = result.routes
-            fares = result.fares
-            errorMessage = nil
-            lastUpdated = result.fares.first?.fetchedAt ?? Date()
-            recordSnapshot(result.fares)
-        } catch {
-            // Keep any previously loaded fares; the UI shows the error alongside.
-            errorMessage = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+
+        let service = self.service
+        var outcomes: [HomeAirport: Result<(routes: [Route], fares: [Fare]), Error>] = [:]
+        await withTaskGroup(of: (HomeAirport, Result<(routes: [Route], fares: [Fare]), Error>).self) { group in
+            for airport in HomeAirport.allCases {
+                group.addTask {
+                    do {
+                        return (airport, .success(try await service.cheapestDeals(from: airport.code)))
+                    } catch {
+                        return (airport, .failure(error))
+                    }
+                }
+            }
+            for await (airport, outcome) in group {
+                outcomes[airport] = outcome
+            }
         }
+
+        var loaded: [HomeAirport] = []
+        var freshRoutes: [Route] = []
+        var freshFares: [Fare] = []
+        var failures: [String] = []
+        for airport in HomeAirport.allCases {
+            switch outcomes[airport] {
+            case .success(let result)?:
+                loaded.append(airport)
+                freshRoutes += result.routes
+                freshFares += result.fares
+            case .failure(let error)?:
+                let detail = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+                failures.append("\(airport.fullName): \(detail)")
+            case nil:
+                break
+            }
+        }
+        errorMessage = failures.isEmpty ? nil : failures.joined(separator: "\n")
+        guard !loaded.isEmpty else { return }   // nothing loaded: keep what's on screen
+
+        // Airports that failed this time keep showing their earlier prices.
+        let loadedCodes = Set(loaded.map(\.code))
+        let keptRoutes = routes.filter { !loadedCodes.contains($0.origin) }
+        let keptFares = fares.filter { !loadedCodes.contains($0.homeAirport?.code ?? "") }
+        routes = freshRoutes + keptRoutes
+        fares = (freshFares + keptFares).enumerated().map { index, fare in
+            var fare = fare
+            fare.id = index + 1   // each fetch numbers from 1; keep ids unique
+            return fare
+        }
+        lastUpdated = freshFares.first?.fetchedAt ?? Date()
+        recordSnapshot(freshFares, homeAirports: loaded.map(\.code))
     }
 
     // MARK: History (SwiftData)
 
-    /// Save this fetch as today's snapshot. Keeps one set per day (a later
-    /// refresh the same day replaces it) and drops days past `historyDays`,
-    /// so storage stays bounded no matter how often you refresh.
+    /// Save a fetch as today's snapshot for the given home airports. Keeps one
+    /// set per airport per day (a later refresh the same day replaces it, but
+    /// only for airports that actually loaded) and drops days past
+    /// `historyDays`, so storage stays bounded no matter how often you refresh.
+    /// `homeAirports` defaults to the airports the fares come from.
     /// (Internal rather than private so the unit tests can exercise it.)
-    func recordSnapshot(_ fares: [Fare]) {
-        guard let modelContext, let fetchedAt = fares.first?.fetchedAt else { return }
+    func recordSnapshot(_ fares: [Fare], homeAirports: [String]? = nil) {
+        guard let modelContext else { return }
+        let airports = homeAirports ?? Array(Set(fares.compactMap { $0.homeAirport?.code }))
+        let fetchedAt = fares.first?.fetchedAt ?? Date()
         let calendar = Calendar.current
         let startOfDay = calendar.startOfDay(for: fetchedAt)
         let startOfNextDay = calendar.date(byAdding: .day, value: 1, to: startOfDay) ?? startOfDay
         let cutoff = calendar.date(byAdding: .day, value: -Self.historyDays, to: startOfDay) ?? startOfDay
         do {
             // Replace only this fetch's own day (not later days, in case the
-            // clock or time zone moved backwards), and prune expired days.
-            try modelContext.delete(
-                model: FareSnapshot.self,
-                where: #Predicate {
-                    ($0.fetchedAt >= startOfDay && $0.fetchedAt < startOfNextDay) || $0.fetchedAt < cutoff
-                }
-            )
+            // clock or time zone moved backwards), per airport that loaded.
+            for airport in airports {
+                let prefix = airport + "-"
+                try modelContext.delete(
+                    model: FareSnapshot.self,
+                    where: #Predicate {
+                        $0.fetchedAt >= startOfDay && $0.fetchedAt < startOfNextDay && $0.routeId.starts(with: prefix)
+                    }
+                )
+            }
+            try modelContext.delete(model: FareSnapshot.self, where: #Predicate { $0.fetchedAt < cutoff })
             for fare in fares {
                 modelContext.insert(FareSnapshot(fare: fare))
             }
@@ -93,35 +143,45 @@ final class FaresStore {
     }
 
     // MARK: Queries (operate on the currently loaded fares/routes)
+    //
+    // Every query takes the same FareFilter (airport, oneworld, trip length),
+    // so the list, the cheapest-trip card and the detail screen always agree.
 
-    func cheapestFare(for route: Route, oneworldOnly: Bool = false) -> Fare? {
+    /// The cheapest fare on a route that passes the filter.
+    func cheapestFare(for route: Route, matching filter: FareFilter = FareFilter()) -> Fare? {
         fares
-            .filter { $0.routeId == route.id && (!oneworldOnly || $0.isOneworld) }
+            .filter { $0.routeId == route.id && filter.matches($0) }
             .min { $0.price < $1.price }
     }
 
-    func sortedFares(for route: Route) -> [Fare] {
-        fares.filter { $0.routeId == route.id }.sorted { $0.price < $1.price }
+    /// All fares on a route that pass the filter, cheapest first.
+    func sortedFares(for route: Route, matching filter: FareFilter = FareFilter()) -> [Fare] {
+        fares.filter { $0.routeId == route.id && filter.matches($0) }.sorted { $0.price < $1.price }
     }
 
-    func overallCheapest(oneworldOnly: Bool = false) -> (route: Route, fare: Fare)? {
-        routes
-            .compactMap { route in cheapestFare(for: route, oneworldOnly: oneworldOnly).map { (route, $0) } }
-            .min { $0.1.price < $1.1.price }
+    /// Routes with at least one fare passing the filter, cheapest first
+    /// (ties break by route id so the order is stable).
+    func routesByCheapestPrice(matching filter: FareFilter = FareFilter()) -> [Route] {
+        let cheapest: [(route: Route, price: Double)] = routes.compactMap { route in
+            if let airport = filter.airport, route.origin != airport.code { return nil }
+            return cheapestFare(for: route, matching: filter).map { (route, $0.price) }
+        }
+        return cheapest
+            .sorted { $0.price != $1.price ? $0.price < $1.price : $0.route.id < $1.route.id }
+            .map(\.route)
     }
 
-    func routesByCheapestPrice(oneworldOnly: Bool = false) -> [Route] {
-        routes.sorted { lhs, rhs in
-            let lhsPrice = cheapestFare(for: lhs, oneworldOnly: oneworldOnly)?.price ?? .greatestFiniteMagnitude
-            let rhsPrice = cheapestFare(for: rhs, oneworldOnly: oneworldOnly)?.price ?? .greatestFiniteMagnitude
-            return lhsPrice < rhsPrice
+    /// The single cheapest fare passing the filter, with its route.
+    func overallCheapest(matching filter: FareFilter = FareFilter()) -> (route: Route, fare: Fare)? {
+        routesByCheapestPrice(matching: filter).first.flatMap { route in
+            cheapestFare(for: route, matching: filter).map { (route, $0) }
         }
     }
 
     /// Real price history for a route from the saved snapshots: the cheapest
-    /// fare saved on each day, oldest first. Empty without a database (previews)
-    /// or before anything has been saved.
-    func priceHistory(for route: Route) -> [PricePoint] {
+    /// saved fare passing the filter on each day, oldest first. Empty without
+    /// a database (previews) or before anything has been saved.
+    func priceHistory(for route: Route, matching filter: FareFilter = FareFilter()) -> [PricePoint] {
         guard let modelContext else { return [] }
         let routeId = route.id
         let descriptor = FetchDescriptor<FareSnapshot>(
@@ -137,7 +197,7 @@ final class FaresStore {
         }
         let calendar = Calendar.current
         var cheapestByDay: [Date: Double] = [:]
-        for snapshot in snapshots {
+        for snapshot in snapshots where filter.matches(snapshot.asFare) {
             let day = calendar.startOfDay(for: snapshot.fetchedAt)
             cheapestByDay[day] = min(cheapestByDay[day] ?? .greatestFiniteMagnitude, snapshot.price)
         }
