@@ -20,7 +20,7 @@ The repo holds **two apps**:
 ### What it does
 
 - **Cheap round trips from home:** the cheapest round trip to every destination in the Americas from Las Vegas (purple), St. George (orange) and Cedar City (teal), cheapest first, with each trip's dates and number of nights. A filter shows one airport or all, and a card at the top highlights the cheapest trip.
-- **Trip length filter:** only show trips of a length you'd actually take (default 2–14 nights), with quick picks for a weekend, long weekend, about a week, or up to 2 weeks. It applies everywhere, including the price-history chart.
+- **Trip dates filter:** only show trips you'd actually take: trip length (default 2–14 nights) plus which days you leave and come back. Quick picks: **Weekend** (Fri/Sat → Sun/Mon, 2–3 nights), **Long weekend** (Thu/Fri → Sun/Mon, 3–4 nights), **About a week**, **Up to 2 weeks**. It applies everywhere, including the price-history chart. Weekend-only views are short (roughly 15–20 Vegas destinations), because the free data only holds trips people have searched.
 - **Prices you can check:** each fare shows the day its price was seen and a **Check price** button that opens that exact search on Aviasales, because cached prices (especially budget-airline ones) can be gone by now.
 - **oneworld visibility:** a destination whose cheapest fare is a budget airline also shows its cheapest oneworld option (for example `oneworld $110`). A toolbar toggle switches the whole list to oneworld-only prices.
 - **Detail screen:** every airline option for a destination, with travel dates and oneworld badges.
@@ -92,7 +92,7 @@ ios/
     MockData.swift              Fixed sample data for SwiftUI previews only
   FlightFareTracker/FlightFareTrackerTests/
     LookupTests.swift           Dates, Americas filter, city names, oneworld
-    FareFilterTests.swift       Airport / oneworld / trip-length filter, incl. history
+    FareFilterTests.swift       Airport / oneworld / length / weekday filter, presets, history
     NormalizeTests.swift        API JSON → routes/fares (fixtures, no network)
     PriceHistoryTests.swift     Saving snapshots and reading history (in-memory)
 ```

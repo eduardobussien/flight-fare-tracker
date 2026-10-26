@@ -2,7 +2,7 @@
 //  FareFilterTests.swift
 //  FlightFareTrackerTests
 //
-//  FareFilter: the single filter (airport, oneworld, trip length) that the
+//  FareFilter: the single filter (airport, oneworld, trip length, days) that the
 //  list, the cheapest-trip card, the detail screen and history all apply.
 //
 
@@ -42,6 +42,61 @@ struct FareFilterTests {
         #expect(!FareFilter(airport: .stGeorge).matches(vegasBudget))
         #expect(FareFilter(oneworldOnly: true).matches(stGeorgeOneworld))
         #expect(!FareFilter(oneworldOnly: true).matches(vegasBudget))
+    }
+}
+
+struct WeekdayTests {
+    @Test func weekdayComesFromTheCalendarDate() {
+        #expect(Weekday(isoDate: "2026-11-12") == .thursday)
+        #expect(Weekday(isoDate: "2026-11-13") == .friday)
+        #expect(Weekday(isoDate: "2026-11-16") == .monday)
+        #expect(Weekday(isoDate: nil) == nil)
+        #expect(Weekday(isoDate: "nope") == nil)
+    }
+
+    @Test func savedDaysRoundTrip() {
+        let days: Set<Weekday> = [.friday, .saturday]
+        #expect(Weekday.days(fromStorage: Weekday.storageString(days)) == days)
+        #expect(Weekday.storageString(Set(Weekday.allCases)) == "")             // every day = ""
+        #expect(Weekday.days(fromStorage: "") == Set(Weekday.allCases))
+        #expect(Weekday.days(fromStorage: "garbage") == Set(Weekday.allCases))  // never "no days"
+    }
+
+    @Test func summaryReadsSundayFirst() {
+        #expect(Weekday.summary([.monday, .sunday]) == "Sun/Mon")
+        #expect(Weekday.summary(nil) == "any day")
+        #expect(FareFilter(nights: 2...3, leaveDays: [.friday, .saturday], returnDays: [.sunday, .monday]).tripSummary
+                == "2–3 nights · Fri/Sat → Sun/Mon")
+    }
+}
+
+struct TripPresetTests {
+    private func preset(_ name: String) throws -> TripPreset {
+        try #require(TripPreset.all.first { $0.name == name })
+    }
+
+    @Test func longWeekendIsThursdayOrFridayToSundayOrMonday() throws {
+        let filter = try preset("Long weekend").applied(to: FareFilter())
+        #expect(filter.matches(trip("LAS-LAX", "F9", 55, leave: "2026-11-12", back: "2026-11-16")))   // Thu → Mon, 4 nights
+        #expect(filter.matches(trip("LAS-LAX", "F9", 55, leave: "2026-11-13", back: "2026-11-16")))   // Fri → Mon, 3 nights
+        #expect(!filter.matches(trip("LAS-LAX", "F9", 55, leave: "2026-11-10", back: "2026-11-13")))  // leaves Tuesday
+        #expect(!filter.matches(trip("LAS-LAX", "F9", 55, leave: "2026-11-13", back: "2026-11-17")))  // back Tuesday
+    }
+
+    @Test func weekendIsFridayOrSaturdayForTwoOrThreeNights() throws {
+        let filter = try preset("Weekend").applied(to: FareFilter())
+        #expect(filter.matches(trip("LAS-LAX", "F9", 55, leave: "2026-11-13", back: "2026-11-15")))   // Fri → Sun
+        #expect(!filter.matches(trip("LAS-LAX", "F9", 55, leave: "2026-11-12", back: "2026-11-15")))  // leaves Thursday
+    }
+
+    @Test func lengthOnlyPresetsAllowAnyDay() throws {
+        let filter = try preset("About a week").applied(to: FareFilter())
+        #expect(filter.matches(trip("LAS-LAX", "F9", 55, leave: "2026-11-11", back: "2026-11-18")))   // Wed → Wed, 7 nights
+    }
+
+    @Test func presetsKeepTheAirportAndOneworldChoice() throws {
+        let filter = try preset("Weekend").applied(to: FareFilter(airport: .stGeorge, oneworldOnly: true))
+        #expect(filter.airport == .stGeorge && filter.oneworldOnly)
     }
 }
 

@@ -39,7 +39,7 @@ struct RouteDetailView: View {
                 Text("Price history")
             } footer: {
                 if let lowest = history.min(by: { $0.price < $1.price }), history.count >= 2 {
-                    Text("Each point is the cheapest fare to \(Airports.cityName(for: route.destination)) the app saw that day (round trips of \(nightsRangeText(filter.nights)), any travel date). Lowest: $\(Int(lowest.price)) on \(lowest.date.formatted(.dateTime.month(.abbreviated).day())).")
+                    Text("Each point is the cheapest fare to \(Airports.cityName(for: route.destination)) the app saw that day (round trips of \(filter.tripSummary)). Lowest: $\(Int(lowest.price)) on \(lowest.date.formatted(.dateTime.month(.abbreviated).day())).")
                 }
             }
 
@@ -48,7 +48,7 @@ struct RouteDetailView: View {
                     FareRow(fare: fare)
                 }
             } header: {
-                Text(fares.isEmpty ? "No round trips for \(nightsRangeText(filter.nights))" : "\(fares.count) round \(fares.count == 1 ? "trip" : "trips") · \(nightsRangeText(filter.nights))")
+                Text(fares.isEmpty ? "No round trips for \(filter.tripSummary)" : "\(fares.count) round \(fares.count == 1 ? "trip" : "trips") · \(filter.tripSummary)")
             }
         }
         .navigationTitle(title)

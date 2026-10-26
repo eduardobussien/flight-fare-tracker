@@ -16,17 +16,24 @@ struct ContentView: View {
     @State private var oneworldOnly = false
     /// Selected home airport code, or "" for all. Remembered between launches.
     @AppStorage("homeAirportFilter") private var filterCode = ""
-    /// Allowed trip length in nights. Remembered between launches.
+    /// Trip shape: length in nights and the days you leave / come back.
+    /// Remembered between launches ("" days = any day).
     @AppStorage("minNights") private var minNights = 2
     @AppStorage("maxNights") private var maxNights = 14
-    @State private var showingTripLength = false
+    @AppStorage("leaveDays") private var leaveDaysStorage = ""
+    @AppStorage("returnDays") private var returnDaysStorage = ""
+    @State private var showingTripDates = false
 
     /// The one filter every list, card and detail screen applies.
     private var filter: FareFilter {
-        FareFilter(
+        let leave = Weekday.days(fromStorage: leaveDaysStorage)
+        let back = Weekday.days(fromStorage: returnDaysStorage)
+        return FareFilter(
             airport: HomeAirport(rawValue: filterCode),
             oneworldOnly: oneworldOnly,
-            nights: min(minNights, maxNights)...max(minNights, maxNights)
+            nights: min(minNights, maxNights)...max(minNights, maxNights),
+            leaveDays: leave.count == Weekday.allCases.count ? nil : leave,
+            returnDays: back.count == Weekday.allCases.count ? nil : back
         )
     }
 
@@ -37,9 +44,13 @@ struct ContentView: View {
                 .navigationDestination(for: Route.self) { route in
                     RouteDetailView(route: route, filter: filter)
                 }
-                .sheet(isPresented: $showingTripLength) {
-                    TripLengthSheet(minNights: $minNights, maxNights: $maxNights)
-                        .presentationDetents([.medium])
+                .sheet(isPresented: $showingTripDates) {
+                    TripDatesSheet(
+                        minNights: $minNights,
+                        maxNights: $maxNights,
+                        leaveDaysStorage: $leaveDaysStorage,
+                        returnDaysStorage: $returnDaysStorage
+                    )
                 }
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
@@ -92,20 +103,21 @@ struct ContentView: View {
 
             Section {
                 Button {
-                    showingTripLength = true
+                    showingTripDates = true
                 } label: {
                     HStack {
-                        Label("Trip length", systemImage: "calendar")
+                        Label("Trip dates", systemImage: "calendar")
                         Spacer()
-                        Text(nightsRangeText(filter.nights))
+                        Text(filter.tripSummary)
                             .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.trailing)
                         Image(systemName: "chevron.right")
                             .font(.caption)
                             .foregroundStyle(.tertiary)
                     }
                 }
                 .foregroundStyle(.primary)
-                .accessibilityHint("Choose how many nights your trip can be")
+                .accessibilityHint("Choose trip length and which days you leave and come back")
             }
 
             if let error = store.errorMessage {
@@ -172,12 +184,12 @@ private struct NoTripsNote: View {
     var body: some View {
         let place = filter.airport?.fullName ?? "your airports"
         VStack(alignment: .leading, spacing: 4) {
-            Text("No \(filter.oneworldOnly ? "oneworld " : "")round trips from \(place) for \(nightsRangeText(filter.nights))")
+            Text("No \(filter.oneworldOnly ? "oneworld " : "")round trips from \(place) for \(filter.tripSummary)")
                 .font(.subheadline)
                 .bold()
             Text(filter.airport == .cedarCity
                  ? "The price data only includes trips people have searched recently, and small airports like Cedar City rarely appear. Vegas usually has the most."
-                 : "Try a wider trip length or another airport. The price data only includes trips people have searched recently.")
+                 : "Try more days, a wider trip length, or another airport. The price data only includes trips people have searched recently.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -322,57 +334,96 @@ private struct RouteRow: View {
     }
 }
 
-/// "2–14 nights", "3 nights" or "any length".
-func nightsRangeText(_ range: ClosedRange<Int>?) -> String {
-    guard let range else { return "any length" }
-    if range.lowerBound == range.upperBound { return nightsText(range.lowerBound) ?? "" }
-    return "\(range.lowerBound)–\(range.upperBound) nights"
-}
-
 /// Pick how long a trip can be: quick presets plus fine-tuning.
-private struct TripLengthSheet: View {
+/// Pick the trip shape: quick presets, length in nights, and which days you
+/// leave and come back.
+private struct TripDatesSheet: View {
     @Binding var minNights: Int
     @Binding var maxNights: Int
+    @Binding var leaveDaysStorage: String
+    @Binding var returnDaysStorage: String
     @Environment(\.dismiss) private var dismiss
 
-    private let presets: [(name: String, nights: ClosedRange<Int>)] = [
-        ("Weekend", 2...3),
-        ("Long weekend", 3...4),
-        ("About a week", 5...8),
-        ("Up to 2 weeks", 2...14),
-    ]
+    private var leaveDays: Binding<Set<Weekday>> { daysBinding($leaveDaysStorage) }
+    private var returnDays: Binding<Set<Weekday>> { daysBinding($returnDaysStorage) }
+
+    private func daysBinding(_ storage: Binding<String>) -> Binding<Set<Weekday>> {
+        Binding(
+            get: { Weekday.days(fromStorage: storage.wrappedValue) },
+            set: { storage.wrappedValue = Weekday.storageString($0) }
+        )
+    }
+
+    private func isSelected(_ preset: TripPreset) -> Bool {
+        let all = Set(Weekday.allCases)
+        return minNights == preset.nights.lowerBound
+            && maxNights == preset.nights.upperBound
+            && leaveDays.wrappedValue == (preset.leaveDays ?? all)
+            && returnDays.wrappedValue == (preset.returnDays ?? all)
+    }
+
+    private func apply(_ preset: TripPreset) {
+        let all = Set(Weekday.allCases)
+        minNights = preset.nights.lowerBound
+        maxNights = preset.nights.upperBound
+        leaveDays.wrappedValue = preset.leaveDays ?? all
+        returnDays.wrappedValue = preset.returnDays ?? all
+    }
+
+    private func presetSummary(_ preset: TripPreset) -> String {
+        FareFilter(nights: preset.nights, leaveDays: preset.leaveDays, returnDays: preset.returnDays).tripSummary
+    }
 
     var body: some View {
         NavigationStack {
             Form {
                 Section("Quick picks") {
-                    ForEach(presets, id: \.name) { preset in
+                    ForEach(TripPreset.all) { preset in
                         Button {
-                            minNights = preset.nights.lowerBound
-                            maxNights = preset.nights.upperBound
+                            apply(preset)
                         } label: {
                             HStack {
-                                Text(preset.name)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(preset.name)
+                                    Text(presetSummary(preset))
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
                                 Spacer()
-                                Text(nightsRangeText(preset.nights)).foregroundStyle(.secondary)
-                                if minNights == preset.nights.lowerBound && maxNights == preset.nights.upperBound {
+                                if isSelected(preset) {
                                     Image(systemName: "checkmark").foregroundStyle(.tint)
                                 }
                             }
                         }
                         .foregroundStyle(.primary)
+                        .accessibilityAddTraits(isSelected(preset) ? .isSelected : [])
                     }
                 }
+
                 Section {
                     Stepper("At least \(nightsText(minNights) ?? "")", value: $minNights, in: FareFilter.nightsLimit.lowerBound...maxNights)
                     Stepper("At most \(nightsText(maxNights) ?? "")", value: $maxNights, in: minNights...FareFilter.nightsLimit.upperBound)
                 } header: {
-                    Text("Exact range")
+                    Text("Trip length")
                 } footer: {
                     Text("Nights away: leaving Friday and back Sunday is 2 nights.")
                 }
+
+                Section {
+                    WeekdayPicker(days: leaveDays, label: "Leave on")
+                } header: {
+                    Text("Leave on · \(Weekday.summary(leaveDays.wrappedValue))")
+                }
+
+                Section {
+                    WeekdayPicker(days: returnDays, label: "Come back on")
+                } header: {
+                    Text("Come back on · \(Weekday.summary(returnDays.wrappedValue))")
+                } footer: {
+                    Text("Days are when the flight leaves. At least one day stays selected.")
+                }
             }
-            .navigationTitle("Trip length")
+            .navigationTitle("Trip dates")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -383,10 +434,43 @@ private struct TripLengthSheet: View {
     }
 }
 
-/// "3 nights", "1 night", or nil.
-func nightsText(_ nights: Int?) -> String? {
-    guard let nights else { return nil }
-    return nights == 1 ? "1 night" : "\(nights) nights"
+/// Seven day buttons (Sun–Sat) to switch on or off, plus "Any day".
+private struct WeekdayPicker: View {
+    @Binding var days: Set<Weekday>
+    let label: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 6) {
+                ForEach(Weekday.allCases, id: \.self) { day in
+                    let selected = days.contains(day)
+                    Button {
+                        var updated = days
+                        if selected { updated.remove(day) } else { updated.insert(day) }
+                        if !updated.isEmpty { days = updated }   // keep at least one day
+                    } label: {
+                        Text(day.shortName)
+                            .font(.caption)
+                            .bold()
+                            .frame(maxWidth: .infinity, minHeight: 32)
+                            .background(selected ? Color.accentColor : Color.secondary.opacity(0.12))
+                            .foregroundStyle(selected ? Color.white : Color.primary)
+                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel(day.fullName)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                }
+            }
+            Button("Any day") { days = Set(Weekday.allCases) }
+                .font(.caption)
+                .buttonStyle(.borderless)
+                .disabled(days.count == Weekday.allCases.count)
+        }
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(label)
+    }
 }
 
 #Preview {
