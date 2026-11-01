@@ -25,8 +25,14 @@ final class FaresStore {
     private(set) var errorMessage: String?
     /// When the currently shown prices were fetched (nil until the first success).
     private(set) var lastUpdated: Date?
+    /// Euros per US dollar for showing euro prices, and the day it's from.
+    /// Kept between launches so euros still work offline.
+    private(set) var eurPerUSD: Double?
+    private(set) var rateDate: String?
 
     private let service: TravelpayoutsService
+    private let rateService: ExchangeRateService
+    private let defaults: UserDefaults
     /// Where fetched fares are saved to build real price history. Nil in
     /// previews, which then simply skip saving.
     private let modelContext: ModelContext?
@@ -34,10 +40,25 @@ final class FaresStore {
     /// How many days of saved history to keep on the device.
     static let historyDays = 180
 
-    init(service: TravelpayoutsService = TravelpayoutsService(), modelContext: ModelContext? = nil) {
+    init(
+        service: TravelpayoutsService = TravelpayoutsService(),
+        rateService: ExchangeRateService = ExchangeRateService(),
+        modelContext: ModelContext? = nil,
+        defaults: UserDefaults = .standard
+    ) {
         self.service = service
+        self.rateService = rateService
         self.modelContext = modelContext
+        self.defaults = defaults
+        let savedRate = defaults.double(forKey: Self.rateKey)
+        if savedRate > 0 {
+            eurPerUSD = savedRate
+            rateDate = defaults.string(forKey: Self.rateDateKey)
+        }
     }
+
+    private static let rateKey = "eurPerUSD"
+    private static let rateDateKey = "eurPerUSDDate"
 
     /// Fetch the cheapest round trips from every home airport at once.
     /// Airports that load are shown even if another fails; an airport that
@@ -51,6 +72,11 @@ final class FaresStore {
             isLoading = false
             hasLoaded = true
         }
+
+        // The exchange rate loads alongside the fares; if it fails, the last
+        // saved rate (if any) stays in use.
+        let rateService = self.rateService
+        async let latestRate = try? rateService.usdToEur()
 
         let service = self.service
         var outcomes: [HomeAirport: Result<(routes: [Route], fares: [Fare]), Error>] = [:]
@@ -87,6 +113,12 @@ final class FaresStore {
             }
         }
         errorMessage = failures.isEmpty ? nil : failures.joined(separator: "\n")
+        if let rate = await latestRate {
+            eurPerUSD = rate.eurPerUSD
+            rateDate = rate.date
+            defaults.set(rate.eurPerUSD, forKey: Self.rateKey)
+            defaults.set(rate.date, forKey: Self.rateDateKey)
+        }
         guard !loaded.isEmpty else { return }   // nothing loaded: keep what's on screen
 
         // Airports that failed this time keep showing their earlier prices.

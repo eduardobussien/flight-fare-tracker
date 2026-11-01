@@ -12,6 +12,7 @@ import Charts
 
 struct RouteDetailView: View {
     @Environment(FaresStore.self) private var store
+    @Environment(\.priceFormatter) private var prices
     let route: Route
     /// The same filter as the list (airport, oneworld, trip length).
     var filter = FareFilter()
@@ -39,7 +40,7 @@ struct RouteDetailView: View {
                 Text("Price history")
             } footer: {
                 if let lowest = history.min(by: { $0.price < $1.price }), history.count >= 2 {
-                    Text("Each point is the cheapest fare to \(Airports.cityName(for: route.destination)) the app saw that day (round trips of \(filter.tripSummary)). Lowest: $\(Int(lowest.price)) on \(lowest.date.formatted(.dateTime.month(.abbreviated).day())).")
+                    Text("Each point is the cheapest fare to \(Airports.cityName(for: route.destination)) the app saw that day (round trips of \(filter.tripSummary)). Lowest: \(prices.primary(lowest.price)) on \(lowest.date.formatted(.dateTime.month(.abbreviated).day())).")
                 }
             }
 
@@ -82,6 +83,7 @@ private struct CollectingHistoryNote: View {
 /// The route's real cheapest price per saved day (Swift Charts).
 private struct PriceHistoryChart: View {
     let points: [PricePoint]
+    @Environment(\.priceFormatter) private var prices
 
     var body: some View {
         Chart(points) { point in
@@ -91,7 +93,7 @@ private struct PriceHistoryChart: View {
             )
             .foregroundStyle(.green)
             .accessibilityLabel(point.date.formatted(.dateTime.month(.abbreviated).day()))
-            .accessibilityValue("\(Int(point.price)) dollars")
+            .accessibilityValue(prices.spoken(point.price))
 
             PointMark(
                 x: .value("Date", point.date, unit: .day),
@@ -107,7 +109,7 @@ private struct PriceHistoryChart: View {
                 AxisGridLine()
                 AxisValueLabel {
                     if let price = value.as(Double.self) {
-                        Text("$\(Int(price))")
+                        Text(prices.primary(price))
                     }
                 }
             }
@@ -125,6 +127,7 @@ private struct PriceHistoryChart: View {
 /// One fare: carrier + dates on the left, price + oneworld badge on the right.
 private struct FareRow: View {
     let fare: Fare
+    @Environment(\.priceFormatter) private var prices
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -141,9 +144,14 @@ private struct FareRow: View {
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 4) {
-                    Text(fare.formattedPrice)
+                    Text(prices.primary(fare))
                         .font(.headline)
                         .monospacedDigit()
+                    if let converted = prices.secondary(fare) {
+                        Text(converted)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                     if fare.isOneworld {
                         OneworldBadge()
                     }
@@ -173,7 +181,7 @@ private struct FareRow: View {
     }
 
     private var accessibilityLabel: String {
-        var parts = [fare.marketingCarrier ?? "Unknown airline", "round trip \(fare.formattedPrice)"]
+        var parts = [fare.marketingCarrier ?? "Unknown airline", "round trip \(prices.spoken(fare))"]
         if let dates = fare.tripDates { parts.append(dates) }
         if let nights = nightsText(fare.nights) { parts.append(nights) }
         if fare.isOneworld { parts.append("oneworld") }

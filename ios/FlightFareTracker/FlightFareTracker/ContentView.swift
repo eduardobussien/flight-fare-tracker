@@ -22,6 +22,16 @@ struct ContentView: View {
     @AppStorage("maxNights") private var maxNights = 14
     @AppStorage("leaveDays") private var leaveDaysStorage = ""
     @AppStorage("returnDays") private var returnDaysStorage = ""
+    /// Dollars, euros, or both. Remembered between launches.
+    @AppStorage("priceDisplay") private var priceDisplayRaw = PriceDisplay.both.rawValue
+
+    private var priceFormatter: PriceFormatter {
+        PriceFormatter(
+            display: PriceDisplay(rawValue: priceDisplayRaw) ?? .both,
+            eurPerUSD: store.eurPerUSD,
+            rateDate: store.rateDate
+        )
+    }
     @State private var showingTripDates = false
 
     /// The one filter every list, card and detail screen applies.
@@ -53,6 +63,18 @@ struct ContentView: View {
                     )
                 }
                 .toolbar {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Menu {
+                            Picker("Prices in", selection: $priceDisplayRaw) {
+                                ForEach(PriceDisplay.allCases) { display in
+                                    Text(display.label).tag(display.rawValue)
+                                }
+                            }
+                        } label: {
+                            Label("Prices in", systemImage: priceFormatter.display.symbolName)
+                        }
+                        .accessibilityLabel("Prices in \(priceFormatter.display.label)")
+                    }
                     ToolbarItem(placement: .topBarTrailing) {
                         Toggle(isOn: $oneworldOnly) {
                             Label("oneworld", systemImage: "airplane.circle")
@@ -63,6 +85,7 @@ struct ContentView: View {
                 .refreshable { await store.load() }
                 .task { if store.fares.isEmpty { await store.load() } }
         }
+        .environment(\.priceFormatter, priceFormatter)
     }
 
     @ViewBuilder
@@ -156,7 +179,7 @@ struct ContentView: View {
                         }
                     }
                 } footer: {
-                    PricesNote(lastUpdated: store.lastUpdated)
+                    PricesNote(lastUpdated: store.lastUpdated, currencyNote: priceFormatter.note)
                 }
             }
         }
@@ -166,10 +189,14 @@ struct ContentView: View {
 /// What the prices are — and aren't — so cheap fares aren't misleading.
 private struct PricesNote: View {
     let lastUpdated: Date?
+    let currencyNote: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Round-trip prices for one adult, found in recent searches — not live quotes, so they may have changed. Budget airlines charge extra for bags and seat choice. Open a trip and tap **Check price** to see the current fare.")
+            if let currencyNote {
+                Text(currencyNote)
+            }
             if let lastUpdated {
                 Text("Prices updated \(lastUpdated.formatted(date: .abbreviated, time: .shortened))")
             }
@@ -202,6 +229,7 @@ private struct NoTripsNote: View {
 private struct CheapestHero: View {
     let route: Route
     let fare: Fare
+    @Environment(\.priceFormatter) private var prices
 
     private var airport: HomeAirport? { HomeAirport(code: route.origin) }
 
@@ -212,7 +240,7 @@ private struct CheapestHero: View {
                 .bold()
                 .foregroundStyle(.green)
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(fare.formattedPrice)
+                Text(prices.primary(fare))
                     .font(.largeTitle)
                     .bold()
                     .monospacedDigit()
@@ -223,6 +251,11 @@ private struct CheapestHero: View {
                 if fare.isOneworld {
                     OneworldBadge()
                 }
+            }
+            if let converted = prices.secondary(fare) {
+                Text(converted)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
             }
             HStack(spacing: 6) {
                 if let airport {
@@ -249,7 +282,7 @@ private struct CheapestHero: View {
     }
 
     private var accessibilityLabel: String {
-        var parts = ["Cheapest round trip", fare.formattedPrice]
+        var parts = ["Cheapest round trip", prices.spoken(fare)]
         if let airport { parts.append("from \(airport.fullName)") }
         parts.append("to \(Airports.cityName(for: route.destination))")
         if let carrier = fare.marketingCarrier { parts.append("on \(carrier)") }
@@ -265,6 +298,7 @@ private struct RouteRow: View {
     let route: Route
     let cheapest: Fare?
     let oneworldFare: Fare?
+    @Environment(\.priceFormatter) private var prices
 
     private var airport: HomeAirport? { HomeAirport(code: route.origin) }
 
@@ -294,14 +328,20 @@ private struct RouteRow: View {
                 }
             }
             Spacer()
-            VStack(alignment: .trailing, spacing: 4) {
-                Text(cheapest?.formattedPrice ?? "—")
+            VStack(alignment: .trailing, spacing: 3) {
+                Text(cheapest.map(prices.primary) ?? "—")
                     .font(.headline)
                     .monospacedDigit()
+                if let converted = cheapest.flatMap(prices.secondary) {
+                    Text(converted)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                }
                 if cheapest?.isOneworld == true {
                     OneworldBadge()
                 } else if let oneworldFare {
-                    Text("oneworld \(oneworldFare.formattedPrice)")
+                    Text("oneworld \(prices.primary(oneworldFare))")
                         .font(.caption2)
                         .bold()
                         .foregroundStyle(.blue)
@@ -318,14 +358,14 @@ private struct RouteRow: View {
         var parts = [Airports.cityName(for: route.destination)]
         if let airport { parts.append("from \(airport.fullName)") }
         if let fare = cheapest {
-            parts.append("cheapest round trip \(fare.formattedPrice)")
+            parts.append("cheapest round trip \(prices.spoken(fare))")
             if let carrier = fare.marketingCarrier { parts.append("on \(carrier)") }
             if let dates = fare.tripDates { parts.append(dates) }
             if let nights = nightsText(fare.nights) { parts.append(nights) }
             if fare.isOneworld {
                 parts.append("oneworld")
             } else if let oneworldFare {
-                parts.append("oneworld from \(oneworldFare.formattedPrice)")
+                parts.append("oneworld from \(prices.spoken(oneworldFare))")
             }
         } else {
             parts.append("no fares")
@@ -334,7 +374,6 @@ private struct RouteRow: View {
     }
 }
 
-/// Pick how long a trip can be: quick presets plus fine-tuning.
 /// Pick the trip shape: quick presets, length in nights, and which days you
 /// leave and come back.
 private struct TripDatesSheet: View {

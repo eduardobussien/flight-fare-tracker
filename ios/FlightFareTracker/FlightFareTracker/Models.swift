@@ -39,13 +39,10 @@ struct Fare: Identifiable, Hashable {
 }
 
 extension Fare {
-    /// Price formatted for display, e.g. "$275" or "€238".
+    /// Price in the fare's own currency, e.g. "$275". Screens use
+    /// PriceFormatter instead, which also handles euros.
     var formattedPrice: String {
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .currency
-        formatter.currencyCode = currency
-        formatter.maximumFractionDigits = 0
-        return formatter.string(from: NSNumber(value: price)) ?? "\(Int(price)) \(currency)"
+        Money.format(price, currency: currency)
     }
 
     /// The airport the trip leaves from (the part of routeId before "-").
