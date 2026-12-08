@@ -13,6 +13,52 @@ The repo holds **two apps**:
 | Price history | Saved on the phone (SwiftData), one snapshot per day | Saved in SQLite; mock history via a backfill script |
 | Stack | SwiftUI, Swift Charts, SwiftData (iOS 18) | Next.js 16, TypeScript, SQLite, Tailwind, Recharts |
 
+New here? Read [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) for a beginner-friendly tour, and [docs/NEXT_STEPS.md](docs/NEXT_STEPS.md) for where work left off.
+
+---
+
+## Setting up on a new computer (fresh clone)
+
+You need: **git**, a free **Travelpayouts token** (travelpayouts.com → Profile → API token; keep it in your password manager), and for the iOS app a Mac with **Xcode 16+**.
+
+**1. Clone the repo**
+
+```bash
+git clone https://github.com/eduardobussien/flight-fare-tracker.git
+cd flight-fare-tracker
+```
+
+(Or in GitHub Desktop: File → Clone repository.)
+
+**2. Web app (Mac or Windows)**
+
+Install Node 22 with [nvm](https://github.com/nvm-sh/nvm) (Windows: [nvm-windows](https://github.com/coreybutler/nvm-windows)). The repo's `.nvmrc` pins the version:
+
+```bash
+nvm install        # reads .nvmrc → Node 22
+nvm use
+npm ci             # install exact dependency versions from package-lock.json
+cp .env.example .env.local   # then open .env.local and paste your token
+npm run db:seed && npm run fetch:mock && npm run backfill:mock
+npm run dev        # http://localhost:3000
+```
+
+**3. iOS app (Mac only)**
+
+```bash
+cp ios/Secrets.example.swift ios/FlightFareTracker/FlightFareTracker/Secrets.swift
+```
+
+Open that new `Secrets.swift`, replace `paste-your-token-here` with your token, then open `ios/FlightFareTracker/FlightFareTracker.xcodeproj` in Xcode, pick an iPhone simulator and press Run. To run on a real iPhone, sign in with your Apple ID in Xcode → Settings → Accounts, then pick your team under the target's **Signing & Capabilities**.
+
+**4. Check everything works**
+
+```bash
+npm run typecheck && npm run lint && npm test && npm run build
+```
+
+Both secret files (`.env.local`, `Secrets.swift`) are git-ignored. Never commit them, and never put a real token in the `.example` files.
+
 ---
 
 ## iOS app
@@ -108,24 +154,14 @@ ios/
 
 ### Setup
 
-Requires Node 18+ (CI runs Node 22).
+Requires **Node 22+** (`better-sqlite3` needs it; `.nvmrc` pins 22, and CI uses 22).
 
 ```bash
-npm install
+npm ci
+cp .env.example .env.local   # git-ignored; paste your real token here
 ```
 
-Create `.env.local` (git-ignored):
-
-```
-# "mock" (default) = generated fares, no network. "live" = real provider (not built yet).
-FLIGHT_PROVIDER_MODE=mock
-
-# Travelpayouts token, for when the real fetch is built.
-TRAVELPAYOUTS_TOKEN=your-token-here
-
-# Optional: override the SQLite location (defaults to ./data/flight-fares.db)
-# FLIGHT_FARE_DB_PATH=./data/flight-fares.db
-```
+`.env.example` lists every setting with comments; the defaults (mock mode) need no token at all.
 
 Then:
 
