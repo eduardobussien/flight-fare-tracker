@@ -10,6 +10,8 @@ AGENTS.md
 # including the bible and regenerated agent docs.
 *.md
 !README.md
+# ...except the project docs in docs/ (HOW_IT_WORKS, NEXT_STEPS), which are meant to be shared.
+!docs/*.md
 
 # --- dependencies ---
 /node_modules
@@ -39,8 +41,10 @@ next-env.d.ts
 *.sqlite
 *.sqlite3
 
-# --- env files (secrets: RAPIDAPI_KEY etc.) ---
+# --- env files (secrets: TRAVELPAYOUTS_TOKEN etc.) ---
 .env*
+# ...except the template, which holds placeholders only (never real values).
+!.env.example
 
 # --- misc ---
 .DS_Store
