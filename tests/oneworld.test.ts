@@ -10,12 +10,15 @@ import {
   isOneworldFare,
 } from "../lib/oneworld";
 
-test("the maintained list holds all 13 oneworld members", () => {
-  assert.equal(Object.keys(ONEWORLD_CARRIERS).length, 13);
+test("the maintained list holds all 16 oneworld members", () => {
+  assert.equal(Object.keys(ONEWORLD_CARRIERS).length, 16);
   // Spot-check a few the owner cares about.
   assert.ok("IB" in ONEWORLD_CARRIERS); // Iberia
   assert.ok("BA" in ONEWORLD_CARRIERS); // British Airways
   assert.ok("AS" in ONEWORLD_CARRIERS); // Alaska
+  assert.ok("HA" in ONEWORLD_CARRIERS); // Hawaiian (joined 2026)
+  assert.ok("WY" in ONEWORLD_CARRIERS); // Oman Air (joined 2025)
+  assert.ok("AT" in ONEWORLD_CARRIERS); // Royal Air Maroc
 });
 
 test("isOneworldCarrier matches members and rejects non-members", () => {

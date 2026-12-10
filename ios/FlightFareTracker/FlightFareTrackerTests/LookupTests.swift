@@ -55,4 +55,12 @@ struct OneworldTests {
         #expect(Oneworld.isMember(" ib "))
         #expect(!Oneworld.isMember(""))
     }
+
+    /// Same 16 members as the web app's lib/oneworld.ts, incl. the newest ones.
+    @Test func listMatchesCurrentMembers() {
+        #expect(Oneworld.carriers.count == 16)
+        #expect(Oneworld.isMember("HA"))   // Hawaiian, joined 2026
+        #expect(Oneworld.isMember("WY"))   // Oman Air, joined 2025
+        #expect(Oneworld.isMember("AT"))   // Royal Air Maroc
+    }
 }

@@ -5,8 +5,8 @@
  * DB is the cache - no live API call on page load). It surfaces the three
  * Phase 2 views over whatever fares are stored (mock today, real once a
  * provider is wired): a "cheapest right now" highlight, per-route cheapest
- * fares with the oneworld flag, and a fare calendar (cheapest by departure
- * date). The price-trend chart is layered in next (2C).
+ * fares with the oneworld flag, a fare calendar (cheapest by departure
+ * date), and a price-trend chart per route.
  */
 import {
   getRoutes,

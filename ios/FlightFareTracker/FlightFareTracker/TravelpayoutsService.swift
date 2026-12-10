@@ -3,7 +3,7 @@
 //  FlightFareTracker
 //
 //  Talks to the Travelpayouts Flight Data API (free, cached prices). Fetches
-//  the cheapest one-way deals out of an origin (default LAS) and normalizes
+//  the cheapest round-trip deals out of an origin (default LAS) and normalizes
 //  them into the app's Route/Fare shapes. All network access lives here.
 //
 

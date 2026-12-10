@@ -27,6 +27,9 @@ export const ONEWORLD_CARRIERS: Record<string, string> = {
   AS: "Alaska Airlines",
   UL: "SriLankan Airlines",
   FJ: "Fiji Airways",
+  AT: "Royal Air Maroc",
+  WY: "Oman Air", // joined 2025
+  HA: "Hawaiian Airlines", // joined April 2026
 };
 
 /** The set of oneworld IATA codes, uppercased, for quick lookup. */

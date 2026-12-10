@@ -3,7 +3,7 @@
  *
  * ALL provider access goes through this one module (bible §4/§12). It exposes
  * app-shaped functions that return normalized `Fare[]`; the rest of the app
- * never sees raw API JSON. When the real provider (Skyscanner via RapidAPI) is
+ * never sees raw API JSON. When the real provider (Travelpayouts) is
  * wired up in Phase 1, only this file changes - swap `MOCK_MODE` off and fill in
  * `searchFaresLive`. The signatures stay identical.
  *
@@ -102,8 +102,8 @@ function searchFaresMock(route: Route, dateRange: DateRange): FareInput[] {
 }
 
 /**
- * PHASE 1 placeholder. The real Skyscanner-via-RapidAPI call goes here, reading
- * `process.env.RAPIDAPI_KEY` (server-side only) and normalizing the response
+ * PHASE 1 placeholder. The real Travelpayouts call goes here, reading
+ * `process.env.TRAVELPAYOUTS_TOKEN` (server-side only) and normalizing the response
  * into `FareInput[]` before returning. Left unimplemented on purpose in Phase 0.
  */
 // eslint-disable-next-line @typescript-eslint/no-unused-vars

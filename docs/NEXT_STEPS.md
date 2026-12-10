@@ -51,12 +51,8 @@ Things that are **not** in git and won't come back on their own:
 
 ## Known bugs and rough edges
 
-- **Stale comments** that describe an older design (behaviour is fine, the text is wrong):
-  - `TravelpayoutsService.swift` header says "one-way deals"; the code keeps round trips only.
-  - `lib/flightProvider.ts` says the real provider will be "Skyscanner via RapidAPI"; the plan is Travelpayouts.
-  - `app/page.tsx` header says the trend chart "is layered in next"; it already exists.
 - **Currency mismatch (web):** mock fares are in USD while `lib/config.ts` defaults to EUR. Pick one when Phase 1 lands.
-- **oneworld member list may be out of date** (both `lib/oneworld.ts` and `Oneworld.swift`): Oman Air (`WY`) became a member in 2025 and is missing, and Hawaiian Airlines' status is worth checking. Verify against oneworld.com and keep the two lists in sync.
+- **The oneworld list is maintained by hand** in two places (`lib/oneworld.ts` and `Oneworld.swift`, 16 members as of Dec 2026). When the alliance changes, update both and the member-count tests.
 - **The iOS token is compiled into the app.** That's fine for your own builds, but anyone who has a copy of the built app could extract the token. Don't distribute the app (TestFlight/App Store) with your personal token; a real release would call the API through a small server of your own.
 - **Cached prices can be stale** (by design of the free API). The app shows the "seen on" date and a Check price link; budget-airline fares exclude bags and seats.
 - **Codeshares aren't visible:** the API returns one airline per fare, so a oneworld flight sold under another code may not be flagged.
@@ -65,10 +61,10 @@ Things that are **not** in git and won't come back on their own:
 
 ## Good next tasks (small, in a sensible order)
 
-1. Fix the three stale comments above (a gentle warm-up: read the file, change words, run tests).
-2. Add Oman Air to both oneworld lists, with a unit test in each app.
-3. Delete the merged `ios/data-model` branch on GitHub.
-4. Web: write `lib/travelpayouts.ts` that fetches and normalizes deals for one origin, with a unit test using saved JSON (copy the iOS `NormalizeTests` idea).
-5. Web: wire it into `searchFaresLive`, switch `.env.local` to `FLIGHT_PROVIDER_MODE=live`, and update `seedData.ts` routes.
-6. Web: remove the Sky Scrapper code (task 3 above).
-7. iOS: add a background refresh so history builds daily.
+Done: stale comments fixed; Oman Air, Hawaiian and Royal Air Maroc added to both oneworld lists, with tests.
+
+1. Delete the merged `ios/data-model` branch on GitHub.
+2. Web: write `lib/travelpayouts.ts` that fetches and normalizes deals for one origin, with a unit test using saved JSON (copy the iOS `NormalizeTests` idea).
+3. Web: wire it into `searchFaresLive`, switch `.env.local` to `FLIGHT_PROVIDER_MODE=live`, and update `seedData.ts` routes.
+4. Web: remove the Sky Scrapper code (task 3 above).
+5. iOS: add a background refresh so history builds daily.
