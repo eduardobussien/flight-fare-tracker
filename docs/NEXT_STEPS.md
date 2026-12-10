@@ -61,10 +61,8 @@ Things that are **not** in git and won't come back on their own:
 
 ## Good next tasks (small, in a sensible order)
 
-Done: stale comments fixed; Oman Air, Hawaiian and Royal Air Maroc added to both oneworld lists, with tests.
+Done: stale comments fixed; Oman Air, Hawaiian and Royal Air Maroc added to both oneworld lists, with tests; merged `ios/data-model` branch deleted; `lib/travelpayouts.ts` client written and tested (not wired in yet).
 
-1. Delete the merged `ios/data-model` branch on GitHub.
-2. Web: write `lib/travelpayouts.ts` that fetches and normalizes deals for one origin, with a unit test using saved JSON (copy the iOS `NormalizeTests` idea).
-3. Web: wire it into `searchFaresLive`, switch `.env.local` to `FLIGHT_PROVIDER_MODE=live`, and update `seedData.ts` routes.
-4. Web: remove the Sky Scrapper code (task 3 above).
-5. iOS: add a background refresh so history builds daily.
+1. Web: wire the Travelpayouts client into `searchFaresLive`, switch `.env.local` to `FLIGHT_PROVIDER_MODE=live`, and update `seedData.ts` routes.
+2. Web: remove the Sky Scrapper code (task 3 above).
+3. iOS: add a background refresh so history builds daily.

@@ -12,7 +12,7 @@
     "resolve:airports": "tsx scripts/resolveAirports.ts",
     "fetch:mock": "tsx scripts/fetchMock.ts",
     "backfill:mock": "tsx scripts/backfillMock.ts",
-    "test": "node --import tsx --test tests/oneworld.test.ts tests/flightProvider.test.ts"
+    "test": "node --import tsx --test tests/oneworld.test.ts tests/flightProvider.test.ts tests/travelpayouts.test.ts"
   },
   "dependencies": {
     "better-sqlite3": "^13.0.3",
