@@ -37,7 +37,7 @@ Things that are **not** in git and won't come back on their own:
 ### Web app
 
 1. **Phase 1: real fares from Travelpayouts.** Replace the mock in `lib/flightProvider.ts` (`searchFaresLive`) with a Travelpayouts client, reading `TRAVELPAYOUTS_TOKEN` from `.env.local` on the server only. `ios/.../TravelpayoutsService.swift` is a working reference for the endpoint (`/aviasales/v3/prices_for_dates`), the `X-Access-Token` header and the response shape.
-2. **Rethink the web routes.** `lib/seedData.ts` tracks Cedar City-area airports to the Canary Islands (LPA, TFN). The iOS work showed the free cached data has **no fares** for those routes. Mirror the iOS approach (cheapest round trips from LAS/SGU/CDC to the Americas) or pick popular routes.
+2. ✅ **Web routes are a setting.** `FLIGHT_ORIGINS` / `FLIGHT_DESTINATIONS` in `.env.local` (examples: LAS, JFK, LAX → MIA, ORD, SEA, CUN, LHR). Personal airports go there, never in the code. The iOS app still has Vegas / St. George / Cedar City built into `HomeAirport.swift`; make that a setting too before the repo goes public.
 3. **Remove the Sky Scrapper leftovers:** `lib/skyscanner.ts`, `scripts/resolveAirports.ts`, the `RAPIDAPI_*` parts of `lib/config.ts`, the `resolve:airports` npm script, and the `sky_id`/`entity_id` airport columns (plus `ensureAirportColumns` in `lib/db.ts`).
 4. **Phase 3: oneworld toggle** across the dashboard (badges already exist).
 5. **Phase 4: scheduled fetch** so history builds up on its own (e.g. a GitHub Actions cron or a hosted job), respecting the free-tier quota (`FLIGHT_MAX_CALLS_PER_RUN`).
@@ -61,8 +61,10 @@ Things that are **not** in git and won't come back on their own:
 
 ## Good next tasks (small, in a sensible order)
 
-Done: stale comments fixed; Oman Air, Hawaiian and Royal Air Maroc added to both oneworld lists, with tests; merged `ios/data-model` branch deleted; `lib/travelpayouts.ts` client written and tested (not wired in yet).
+Done: stale comments fixed; Oman Air, Hawaiian and Royal Air Maroc added to both oneworld lists, with tests; merged `ios/data-model` branch deleted; `lib/travelpayouts.ts` client written and tested (not wired in yet); web airport list is now a setting with example defaults.
 
-1. Web: wire the Travelpayouts client into `searchFaresLive`, switch `.env.local` to `FLIGHT_PROVIDER_MODE=live`, and update `seedData.ts` routes.
+1. Web: wire the Travelpayouts client into `searchFaresLive` and switch `.env.local` to `FLIGHT_PROVIDER_MODE=live`.
 2. Web: remove the Sky Scrapper code (task 3 above).
-3. iOS: add a background refresh so history builds daily.
+3. iOS: make the home airports a setting with example defaults (like the web), so personal airports aren't in the public code.
+4. Web + iOS: reword the README's personal parts (Cedar City, Iberia points) for a public audience.
+5. iOS: add a background refresh so history builds daily.

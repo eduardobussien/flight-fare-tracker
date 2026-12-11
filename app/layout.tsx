@@ -16,7 +16,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Flight Fare Tracker",
   description:
-    "Tracks flight fares across airports near Cedar City, UT - with a oneworld filter and price history.",
+    "Tracks round-trip flight fares for the airports you choose - with a oneworld filter and price history.",
 };
 
 export default function RootLayout({

@@ -81,7 +81,7 @@ flight-fare-tracker/
 │   ├── repository.ts       Every database query lives here (insert fares, get cheapest…)
 │   ├── flightProvider.ts   THE door to flight data. Mock today, real API later
 │   ├── oneworld.ts         The list of oneworld airlines + "is this fare oneworld?"
-│   ├── seedData.ts         Which airports/routes to track
+│   ├── seedData.ts         Your airport list (from .env.local) + example defaults
 │   ├── config.ts           Settings read from .env.local (mostly for the old API attempt)
 │   └── skyscanner.ts       Old Sky Scrapper API client. Unused, to be removed
 │

@@ -61,10 +61,12 @@ function calendarFromLatest(fares: Fare[]): Array<{ date: string; fare: Fare }> 
 }
 
 export default function Home() {
-  const routes = getRoutes();
+  // Only the routes in the current airport list (see lib/seedData.ts).
+  const routes = getRoutes(true);
   const airports = getAirports();
   const totalFares = countFares();
   const airportName = new Map(airports.map((a) => [a.code, a.name ?? a.code]));
+  const airportsInUse = new Set(routes.flatMap((r) => [r.origin, r.destination]));
 
   const rows = routes.map((route) => {
     const cheapest = getCheapestFareForRoute(route.id);
@@ -92,7 +94,7 @@ export default function Home() {
           Flight Fare Tracker
         </h1>
         <p className="mt-2 text-sm text-black/60 dark:text-white/60">
-          Fares near Cedar City, UT · reading from local SQLite ·{" "}
+          Round-trip fares for your airport list · reading from local SQLite ·{" "}
           <span className="rounded bg-amber-100 px-1.5 py-0.5 font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
             {isMockMode() ? "MOCK data (Phase 0)" : "LIVE data"}
           </span>
@@ -101,7 +103,7 @@ export default function Home() {
 
       <section className="mb-8 grid grid-cols-2 gap-4 sm:grid-cols-4">
         <Stat label="Routes" value={routes.length} />
-        <Stat label="Airports" value={airports.length} />
+        <Stat label="Airports" value={airportsInUse.size} />
         <Stat label="Fare rows" value={totalFares} />
         <Stat
           label="Cheapest now"

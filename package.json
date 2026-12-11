@@ -8,11 +8,11 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
-    "db:seed": "tsx scripts/seed.ts",
-    "resolve:airports": "tsx scripts/resolveAirports.ts",
-    "fetch:mock": "tsx scripts/fetchMock.ts",
-    "backfill:mock": "tsx scripts/backfillMock.ts",
-    "test": "node --import tsx --test tests/oneworld.test.ts tests/flightProvider.test.ts tests/travelpayouts.test.ts"
+    "db:seed": "node --env-file-if-exists=.env.local --import tsx scripts/seed.ts",
+    "resolve:airports": "node --env-file-if-exists=.env.local --import tsx scripts/resolveAirports.ts",
+    "fetch:mock": "node --env-file-if-exists=.env.local --import tsx scripts/fetchMock.ts",
+    "backfill:mock": "node --env-file-if-exists=.env.local --import tsx scripts/backfillMock.ts",
+    "test": "node --import tsx --test tests/oneworld.test.ts tests/flightProvider.test.ts tests/travelpayouts.test.ts tests/seedData.test.ts"
   },
   "dependencies": {
     "better-sqlite3": "^13.0.3",

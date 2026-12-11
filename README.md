@@ -8,7 +8,7 @@ The repo holds **two apps**:
 
 | | **iOS app** (`ios/`) | **Web app** (repo root) |
 |---|---|---|
-| What it shows | Cheapest **round trips** from **Las Vegas, St. George and Cedar City** to the US and the rest of the Americas | Fares from the airports near Cedar City, Utah |
+| What it shows | Cheapest **round trips** from **Las Vegas, St. George and Cedar City** to the US and the rest of the Americas | Round trips for **your own airport list** (examples: Las Vegas, New York, Los Angeles → Miami, Chicago, Seattle, Cancún, London) |
 | Data | **Live**, from the Travelpayouts Flight Data API | **Mock** data for now (real fetch is the next step) |
 | Price history | Saved on the phone (SwiftData), one snapshot per day | Saved in SQLite; mock history via a backfill script |
 | Stack | SwiftUI, Swift Charts, SwiftData (iOS 18) | Next.js 16, TypeScript, SQLite, Tailwind, Recharts |
@@ -163,10 +163,19 @@ cp .env.example .env.local   # git-ignored; paste your real token here
 
 `.env.example` lists every setting with comments; the defaults (mock mode) need no token at all.
 
+**Choose your airports** (optional) in `.env.local`, as 3-letter codes. Every "from" × "to" pair becomes a tracked route:
+
+```
+FLIGHT_ORIGINS=LAS,JFK,LAX
+FLIGHT_DESTINATIONS=MIA,ORD,SEA,CUN,LHR
+```
+
+Left empty, those examples are used. After changing the list, run `npm run db:seed` again: new routes are added, and removed ones are switched off (their history is kept).
+
 Then:
 
 ```bash
-npm run db:seed        # seed routes (CDC/SGU/SLC/LAS x LPA/TFN) and airports
+npm run db:seed        # create a route for every origin x destination in your airport list
 npm run fetch:mock     # write one set of mock fares for every route
 npm run backfill:mock  # optional: add 14 days of mock history so the trend chart has data
 npm run dev            # http://localhost:3000  (JSON summary at /api/health)
@@ -190,7 +199,7 @@ lib/
   repository.ts            All SQL queries
   flightProvider.ts        Provider boundary; returns normalized fares (mock today)
   oneworld.ts              oneworld member airlines
-  seedData.ts              Origins, destinations, airport metadata
+  seedData.ts              Your airport list (FLIGHT_ORIGINS / FLIGHT_DESTINATIONS) + example defaults
   types.ts                 Shared app shapes
   config.ts, skyscanner.ts Earlier Sky Scrapper (RapidAPI) attempt, unused (see below)
 scripts/                   seed, fetchMock, backfillMock, resolveAirports
@@ -199,7 +208,7 @@ tests/                     Unit tests (node:test) for oneworld logic and the moc
 
 ### Note on the real-data step
 
-A first attempt targeted Sky Scrapper on RapidAPI (`lib/config.ts`, `lib/skyscanner.ts`, `scripts/resolveAirports.ts`, and the `sky_id`/`entity_id` airport columns). It was dropped because RapidAPI requires a credit card. The plan is to use Travelpayouts instead, as the iOS app does, and to remove the Sky Scrapper code then. The iOS findings apply here too: the free data only covers routes people search, so the web app's Cedar City → Canary Islands routes will need rethinking.
+A first attempt targeted Sky Scrapper on RapidAPI (`lib/config.ts`, `lib/skyscanner.ts`, `scripts/resolveAirports.ts`, and the `sky_id`/`entity_id` airport columns). It was dropped because RapidAPI requires a credit card. The plan is to use Travelpayouts instead, as the iOS app does, and to remove the Sky Scrapper code then. The iOS findings apply here too: the free data only covers routes people search, so pick popular routes for your airport list (the examples are chosen for that).
 
 ### Roadmap
 
