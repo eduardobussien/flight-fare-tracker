@@ -38,9 +38,7 @@ CREATE TABLE IF NOT EXISTS airports (
   name                    TEXT,
   lat                     REAL,
   lng                     REAL,
-  drive_minutes_from_cdc  INTEGER,
-  sky_id                  TEXT,             -- Sky Scrapper skyId, resolved once (Phase 1)
-  entity_id               TEXT              -- Sky Scrapper entityId, resolved once (Phase 1)
+  drive_minutes_from_cdc  INTEGER
 );
 
 -- Indexes to keep the dashboard's read patterns fast as history grows.

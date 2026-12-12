@@ -4,7 +4,7 @@
 //
 //  Sample data for SwiftUI previews only — the app itself always shows live
 //  Travelpayouts data. It mirrors what the real app shows (cheap round trips
-//  from Vegas and St. George to the Americas, some on oneworld carriers) with
+//  from Vegas and New York to the Americas, some on oneworld carriers) with
 //  fixed prices, so previews look the same every time and need no network.
 //
 
@@ -23,8 +23,8 @@ enum MockData {
         Sample(origin: "LAS", destination: "DEN", options: [("F9", 79), ("UA", 149)]),
         Sample(origin: "LAS", destination: "SEA", options: [("AS", 137)]),
         Sample(origin: "LAS", destination: "CUN", options: [("AA", 365)]),
-        Sample(origin: "SGU", destination: "DEN", options: [("UA", 412)]),
-        Sample(origin: "SGU", destination: "DFW", options: [("AA", 455)]),
+        Sample(origin: "JFK", destination: "DEN", options: [("UA", 412)]),
+        Sample(origin: "JFK", destination: "DFW", options: [("AA", 455)]),
     ]
 
     static let routes: [Route] = samples.map { Route(origin: $0.origin, destination: $0.destination) }

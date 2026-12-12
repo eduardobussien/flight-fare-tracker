@@ -7,8 +7,8 @@ Where the project stood when it was wrapped up (December 2026), and what to pick
 ## Where you left off
 
 - **Last feature commit:** `30bede7` *iOS: show prices in dollars, euros, or both* (2026-11-01), on `main`.
-- **iOS app:** complete for personal use. Live Travelpayouts round trips from Las Vegas, St. George and Cedar City to the Americas; filters (airport, oneworld, trip length, leave/return weekdays, presets); dollars/euros; real on-device price history with a chart; unit tests for filters, money, normalization and history.
-- **Web app:** Phases 0–2 done, with **real fares** in live mode: SQLite schema, mock provider, dashboard (cheapest now, per-route fares with oneworld badges, fare calendar, trend chart), CI on GitHub Actions. Phase 1 (real data) was paused after the provider switched from Sky Scrapper to Travelpayouts.
+- **iOS app:** complete for personal use. Live Travelpayouts round trips from the airports you choose in "My airports" to the Americas; filters (airport, oneworld, trip length, leave/return weekdays, presets); dollars/euros; real on-device price history with a chart; unit tests for filters, money, normalization, history and the airport list.
+- **Web app:** Phases 0–2 done, with **real fares** in live mode: SQLite schema, mock provider, dashboard (cheapest now, per-route fares with oneworld badges, fare calendar, trend chart), CI on GitHub Actions. Next: oneworld toggle (Phase 3) and scheduled fetch (Phase 4).
 - **Branches:** only `main` is active. `ios/data-model` was merged in PR #1 and can be deleted on GitHub whenever you like.
 - **Two-computer split:** the web app was worked on from a Windows laptop, the iOS app on a Mac. Before starting on a new machine, check that the Windows laptop has nothing unpushed (`git status` there should say "up to date with origin/main" and show no changes).
 
@@ -37,8 +37,8 @@ Things that are **not** in git and won't come back on their own:
 ### Web app
 
 1. ✅ **Phase 1: real fares from Travelpayouts.** `FLIGHT_PROVIDER_MODE=live` + `npm run fetch`. Real fares get their own database file.
-2. ✅ **Web routes are a setting.** `FLIGHT_ORIGINS` / `FLIGHT_DESTINATIONS` in `.env.local` (examples: LAS, JFK, LAX → MIA, ORD, SEA, CUN, LHR). Personal airports go there, never in the code. The iOS app still has Vegas / St. George / Cedar City built into `HomeAirport.swift`; make that a setting too before the repo goes public.
-3. **Remove the Sky Scrapper leftovers:** `lib/skyscanner.ts`, `scripts/resolveAirports.ts`, the `RAPIDAPI_*` parts of `lib/config.ts`, the `resolve:airports` npm script, and the `sky_id`/`entity_id` airport columns (plus `ensureAirportColumns` in `lib/db.ts`).
+2. ✅ **Web routes are a setting.** `FLIGHT_ORIGINS` / `FLIGHT_DESTINATIONS` in `.env.local` (examples: LAS, JFK, LAX → MIA, ORD, SEA, CUN, LHR). Personal airports go there, never in the code. The iOS app has the same idea as an in-app editor ("My airports").
+3. ✅ **Sky Scrapper code removed.** (Older databases keep two unused `sky_id`/`entity_id` columns, which are harmless.)
 4. **Phase 3: oneworld toggle** across the dashboard (badges already exist).
 5. **Phase 4: scheduled fetch** so history builds up on its own (e.g. a GitHub Actions cron or a hosted job), respecting the free-tier quota (`FLIGHT_MAX_CALLS_PER_RUN`).
 
@@ -63,9 +63,7 @@ Things that are **not** in git and won't come back on their own:
 
 ## Good next tasks (small, in a sensible order)
 
-Done: stale comments fixed; Oman Air, Hawaiian and Royal Air Maroc added to both oneworld lists, with tests; merged `ios/data-model` branch deleted; `lib/travelpayouts.ts` client written and tested (not wired in yet); web airport list is now a setting with example defaults; the website shows real fares in live mode.
+Done: stale comments fixed; Oman Air, Hawaiian and Royal Air Maroc added to both oneworld lists, with tests; merged `ios/data-model` branch deleted; `lib/travelpayouts.ts` client written and tested (not wired in yet); web airport list is now a setting with example defaults; the website shows real fares in live mode; the old Sky Scrapper code is removed.
 
-1. Web: remove the Sky Scrapper code (task 3 above).
-2. iOS: make the home airports a setting with example defaults (like the web), so personal airports aren't in the public code.
-3. Web + iOS: reword the README's personal parts (Cedar City, Iberia points) for a public audience.
-4. iOS: add a background refresh so history builds daily.
+1. Reword the remaining personal parts for a public audience: the README and docs intros ("the owner", Iberia points), and the web's unused `drive_minutes_from_cdc` column (CDC = Cedar City).
+2. iOS: add a background refresh so history builds daily.

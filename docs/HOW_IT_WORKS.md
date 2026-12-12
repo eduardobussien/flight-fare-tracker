@@ -84,14 +84,12 @@ flight-fare-tracker/
 │   ├── fetchJob.ts         The fetch loop: one route at a time, keeps going on errors
 │   ├── oneworld.ts         The list of oneworld airlines + "is this fare oneworld?"
 │   ├── seedData.ts         Your airport list (from .env.local) + example defaults
-│   ├── config.ts           Settings read from .env.local (mostly for the old API attempt)
-│   └── skyscanner.ts       Old Sky Scrapper API client. Unused, to be removed
+│   └── config.ts           Settings read from .env.local (mode, currency, request limits)
 │
 ├── scripts/                WEB: one-off commands you run with `npm run …`
 │   ├── seed.ts             Fill the DB with routes + airports  (npm run db:seed)
 │   ├── fetchFares.ts       Get one round of fares (mock or real) (npm run fetch)
-│   ├── backfillMock.ts     Add 14 days of fake history          (npm run backfill:mock)
-│   └── resolveAirports.ts  For the old API. Unused
+│   └── backfillMock.ts     Add 14 days of fake history          (npm run backfill:mock)
 │
 ├── tests/                  WEB: unit tests (npm test)
 ├── data/                   WEB: the SQLite database file. Git-ignored, rebuilt by scripts
@@ -108,7 +106,8 @@ flight-fare-tracker/
         │   ├── FaresStore.swift            The app's "brain": holds data, loads, saves history
         │   ├── Models.swift                Route, Fare, FareFilter, trip presets, PricePoint
         │   ├── FareSnapshot.swift          One saved fare in the on-device database
-        │   ├── HomeAirport.swift           Vegas / St. George / Cedar City (names, colors)
+        │   ├── HomeAirport.swift           Your airport list (examples: LAS, JFK, LAX) + colors
+        │   ├── AirportsSheet.swift         "My airports" editor screen
         │   ├── Airports.swift + Places.json  City names + "is this in the Americas?"
         │   ├── Money.swift                 Dollars/euros display + exchange rate
         │   ├── Oneworld.swift              oneworld airline list
@@ -130,7 +129,7 @@ flight-fare-tracker/
             │
             ▼
  ContentView  ──asks──▶  FaresStore.load()
-                              │  (runs 3 requests at once: LAS, SGU, CDC
+                              │  (one request per airport on your list, at once,
                               │   + 1 exchange-rate request)
                               ▼
                    TravelpayoutsService.cheapestDeals()

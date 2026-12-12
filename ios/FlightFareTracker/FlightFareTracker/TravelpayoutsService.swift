@@ -92,7 +92,8 @@ struct TravelpayoutsService {
         if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
             throw TravelpayoutsError.badStatus(http.statusCode)
         }
-        return try Self.normalize(data, requestedCurrency: currency, includeDestination: includeDestination)
+        return try Self.normalize(
+            data, requestedOrigin: origin, requestedCurrency: currency, includeDestination: includeDestination)
     }
 
     /// Turn a raw prices_for_dates response into the app's routes and fares.
@@ -103,8 +104,11 @@ struct TravelpayoutsService {
     ///   a return date (the app shows round trips only).
     /// - Orders destinations by their cheapest fare; ties break by airport
     ///   code so the list order is stable between refreshes.
+    /// - Files routes under `requestedOrigin`: the API answers with city codes
+    ///   (NYC) even when asked for an airport (JFK).
     static func normalize(
         _ data: Data,
+        requestedOrigin: String? = nil,
         requestedCurrency: String,
         includeDestination: (String) -> Bool,
         fetchedAt: Date = Date()
@@ -141,7 +145,7 @@ struct TravelpayoutsService {
                 $0.price != $1.price ? $0.price < $1.price : ($0.airline ?? "") < ($1.airline ?? "")
             }
             guard let first = deals.first else { continue }
-            let route = Route(origin: first.origin, destination: destination)
+            let route = Route(origin: requestedOrigin ?? first.origin, destination: destination)
             routes.append(route)
             for deal in deals {
                 fares.append(

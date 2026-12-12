@@ -2,9 +2,9 @@
 //  ContentView.swift
 //  FlightFareTracker
 //
-//  Main screen: the cheapest round trips from your home airports (Vegas,
-//  St. George, Cedar City), fetched from Travelpayouts. Each airport has its
-//  own color; a filter shows one airport or all. Includes a cheapest-trip
+//  Main screen: the cheapest round trips from your home airports (editable in
+//  "My airports"), fetched from Travelpayouts. Each airport has its own color;
+//  a filter shows one airport or all. Includes a cheapest-trip
 //  card, a oneworld toggle, loading / error / empty states, pull-to-refresh,
 //  and a plain note on what the prices mean.
 //
@@ -16,6 +16,12 @@ struct ContentView: View {
     @State private var oneworldOnly = false
     /// Selected home airport code, or "" for all. Remembered between launches.
     @AppStorage("homeAirportFilter") private var filterCode = ""
+    /// The airports trips start from, comma-separated ("" = the examples).
+    @AppStorage(HomeAirports.storageKey) private var airportsStorage = ""
+    private var airports: [HomeAirport] { HomeAirports.list(from: airportsStorage) }
+    @State private var showingAirports = false
+    /// The list when the editor opened, to reload only if it changed.
+    @State private var airportsBeforeEditing = ""
     /// Trip shape: length in nights and the days you leave / come back.
     /// Remembered between launches ("" days = any day).
     @AppStorage("minNights") private var minNights = 2
@@ -39,7 +45,7 @@ struct ContentView: View {
         let leave = Weekday.days(fromStorage: leaveDaysStorage)
         let back = Weekday.days(fromStorage: returnDaysStorage)
         return FareFilter(
-            airport: HomeAirport(rawValue: filterCode),
+            airport: airports.first { $0.code == filterCode },
             oneworldOnly: oneworldOnly,
             nights: min(minNights, maxNights)...max(minNights, maxNights),
             leaveDays: leave.count == Weekday.allCases.count ? nil : leave,
@@ -61,6 +67,9 @@ struct ContentView: View {
                         leaveDaysStorage: $leaveDaysStorage,
                         returnDaysStorage: $returnDaysStorage
                     )
+                }
+                .sheet(isPresented: $showingAirports, onDismiss: reloadIfAirportsChanged) {
+                    AirportsSheet(storage: $airportsStorage)
                 }
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {
@@ -100,10 +109,22 @@ struct ContentView: View {
                 Text(error)
             } actions: {
                 Button("Retry") { Task { await store.load() } }
+                Button("My airports", action: editAirports)
             }
         } else {
             faresList
         }
+    }
+
+    private func editAirports() {
+        airportsBeforeEditing = HomeAirports.storage(for: airports)
+        showingAirports = true
+    }
+
+    private func reloadIfAirportsChanged() {
+        guard HomeAirports.storage(for: airports) != airportsBeforeEditing else { return }
+        if !airports.contains(where: { $0.code == filterCode }) { filterCode = "" }
+        Task { await store.load() }
     }
 
     private var faresList: some View {
@@ -112,19 +133,36 @@ struct ContentView: View {
         oneworldHintFilter.oneworldOnly = true
 
         return List {
-            Section {
-                Picker("Leaving from", selection: $filterCode) {
-                    Text("All").tag("")
-                    ForEach(HomeAirport.allCases) { airport in
-                        Text(airport.shortName).tag(airport.code)
+            if airports.count > 1 {
+                Section {
+                    Picker("Leaving from", selection: $filterCode) {
+                        Text("All").tag("")
+                        ForEach(airports) { airport in
+                            Text(HomeAirports.filterLabel(for: airport, in: airports)).tag(airport.code)
+                        }
                     }
+                    .pickerStyle(.segmented)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
                 }
-                .pickerStyle(.segmented)
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets())
             }
 
             Section {
+                Button(action: editAirports) {
+                    HStack {
+                        Label("My airports", systemImage: "airplane.departure")
+                        Spacer()
+                        Text(airports.map(\.code).joined(separator: ", "))
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.trailing)
+                        Image(systemName: "chevron.right")
+                            .font(.caption)
+                            .foregroundStyle(.tertiary)
+                    }
+                }
+                .foregroundStyle(.primary)
+                .accessibilityHint("Choose the airports trips start from")
+
                 Button {
                     showingTripDates = true
                 } label: {
@@ -214,9 +252,7 @@ private struct NoTripsNote: View {
             Text("No \(filter.oneworldOnly ? "oneworld " : "")round trips from \(place) for \(filter.tripSummary)")
                 .font(.subheadline)
                 .bold()
-            Text(filter.airport == .cedarCity
-                 ? "The price data only includes trips people have searched recently, and small airports like Cedar City rarely appear. Vegas usually has the most."
-                 : "Try more days, a wider trip length, or another airport. The price data only includes trips people have searched recently.")
+            Text("Try more days, a wider trip length, or another airport. The price data only includes trips people have searched recently, so small airports rarely appear.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -301,11 +337,12 @@ private struct RouteRow: View {
     @Environment(\.priceFormatter) private var prices
 
     private var airport: HomeAirport? { HomeAirport(code: route.origin) }
+    @AppStorage(HomeAirports.storageKey) private var airportsStorage = ""
 
     var body: some View {
         HStack(spacing: 10) {
             RoundedRectangle(cornerRadius: 2)
-                .fill(airport?.color ?? .gray)
+                .fill(HomeAirports.color(for: route.origin, in: HomeAirports.list(from: airportsStorage)))
                 .frame(width: 4)
             VStack(alignment: .leading, spacing: 3) {
                 Text(Airports.cityName(for: route.destination))

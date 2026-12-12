@@ -8,7 +8,7 @@ The repo holds **two apps**:
 
 | | **iOS app** (`ios/`) | **Web app** (repo root) |
 |---|---|---|
-| What it shows | Cheapest **round trips** from **Las Vegas, St. George and Cedar City** to the US and the rest of the Americas | Round trips for **your own airport list** (examples: Las Vegas, New York, Los Angeles → Miami, Chicago, Seattle, Cancún, London) |
+| What it shows | Cheapest **round trips** from **your own airports** (examples: Las Vegas, New York, Los Angeles) to the US and the rest of the Americas | Round trips for **your own airport list** (examples: Las Vegas, New York, Los Angeles → Miami, Chicago, Seattle, Cancún, London) |
 | Data | **Live**, from the Travelpayouts Flight Data API | **Live** from Travelpayouts, or **mock** data (no token needed) |
 | Price history | Saved on the phone (SwiftData), one snapshot per day | Saved in SQLite, one snapshot per `npm run fetch` |
 | Stack | SwiftUI, Swift Charts, SwiftData (iOS 18) | Next.js 16, TypeScript, SQLite, Tailwind, Recharts |
@@ -65,7 +65,8 @@ Both secret files (`.env.local`, `Secrets.swift`) are git-ignored. Never commit 
 
 ### What it does
 
-- **Cheap round trips from home:** the cheapest round trip to every destination in the Americas from Las Vegas (purple), St. George (orange) and Cedar City (teal), cheapest first, with each trip's dates and number of nights. A filter shows one airport or all, and a card at the top highlights the cheapest trip.
+- **Cheap round trips from your airports:** the cheapest round trip to every destination in the Americas from each airport on your list, cheapest first, with each trip's dates and number of nights. Each airport has its own color; a filter shows one airport or all, and a card at the top highlights the cheapest trip.
+- **My airports:** choose up to 6 airports in the app (3-letter codes). The list is saved on the phone. A fresh install starts with Las Vegas, New York JFK and Los Angeles.
 - **Trip dates filter:** only show trips you'd actually take: trip length (default 2–14 nights) plus which days you leave and come back. Quick picks: **Weekend** (Fri/Sat → Sun/Mon, 2–3 nights), **Long weekend** (Thu/Fri → Sun/Mon, 3–4 nights), **About a week**, **Up to 2 weeks**. It applies everywhere, including the price-history chart. Weekend-only views are short (roughly 15–20 Vegas destinations), because the free data only holds trips people have searched.
 - **Dollars, euros, or both:** a toolbar menu switches currencies. Euros are converted from dollars at the European Central Bank's daily rate (via frankfurter.dev, free, no key); the last rate is saved so euros work offline.
 - **Prices you can check:** each fare shows the day its price was seen and a **Check price** button that opens that exact search on Aviasales, because cached prices (especially budget-airline ones) can be gone by now.
@@ -74,14 +75,14 @@ Both secret files (`.env.local`, `Secrets.swift`) are git-ignored. Never commit 
 - **Real price history:** each successful fetch is saved on the device. The detail screen charts the cheapest fare seen each day. Until two days are saved it says "Collecting price history" instead of drawing a chart.
 - **Built to be solid:** loading, error and empty states; pull to refresh; an error banner if a refresh fails over older prices; VoiceOver labels on rows, cards and the chart.
 
-### Why these airports and the Americas?
+### Why the Americas?
 
-The original plan was Cedar City-area airports to the Canary Islands. Testing the free API showed it only has *cached* prices for routes people actually search: Las Vegas or Cedar City to the Canaries returned nothing. Popular routes out of Las Vegas return plenty of real fares, so the app focuses on cheap round trips to the US and the Americas. St. George and Cedar City are included because they're closest to home: St. George has a few (pricier) trips, and Cedar City usually has none, which the app says plainly instead of showing an empty list.
+The free API only has *cached* prices for routes people actually search. Popular routes return plenty of real fares, while long-haul trips from small airports usually return nothing, so the app focuses on round trips to the US and the Americas. A small airport on your list may show few or no trips; the app says so plainly instead of showing an empty list.
 
 ### How it works
 
 ```
-TravelpayoutsService  → fetches cheapest round trips from LAS, SGU and CDC (token in a header)
+TravelpayoutsService  → fetches cheapest round trips from each of your airports (token in a header)
         │                keeps the cheapest fare per destination + airline,
         │                drops destinations outside the Americas (Places.json)
         ▼
@@ -129,7 +130,8 @@ ios/
     FaresStore.swift            UI state, saving history, all fare queries
     FareSnapshot.swift          SwiftData model: one saved fare from one fetch
     Models.swift                Route, Fare, PricePoint, date formatting
-    HomeAirport.swift           Vegas / St. George / Cedar City: names, colors, tag
+    HomeAirport.swift           Your airport list: examples, editing rules, colors, tag
+    AirportsSheet.swift         "My airports" editor
     Airports.swift              City names + "is this in the Americas?"
     Places.json                 Americas airport/city codes → country, city (generated)
     Money.swift                 Price display (dollars/euros/both) + daily exchange rate
@@ -144,6 +146,7 @@ ios/
     FareFilterTests.swift       Airport / oneworld / length / weekday filter, presets, history
     NormalizeTests.swift        API JSON → routes/fares (fixtures, no network)
     PriceHistoryTests.swift     Saving snapshots and reading history (in-memory)
+    AirportListTests.swift      The airport list, and loading whatever is in it (fake network)
 ```
 
 ---
@@ -213,14 +216,14 @@ lib/
   oneworld.ts              oneworld member airlines
   seedData.ts              Your airport list (FLIGHT_ORIGINS / FLIGHT_DESTINATIONS) + example defaults
   types.ts                 Shared app shapes
-  config.ts, skyscanner.ts Earlier Sky Scrapper (RapidAPI) attempt, unused (see below)
-scripts/                   seed, fetchFares, backfillMock, resolveAirports
+  config.ts                Settings read from .env.local (mode, currency, request limits)
+scripts/                   seed, fetchFares, backfillMock
 tests/                     Unit tests (node:test): oneworld, providers, Travelpayouts, airport list, fetch job, queries
 ```
 
-### Note on the real-data step
+### Note on the data
 
-A first attempt targeted Sky Scrapper on RapidAPI (`lib/config.ts`, `lib/skyscanner.ts`, `scripts/resolveAirports.ts`, and the `sky_id`/`entity_id` airport columns). It was dropped because RapidAPI requires a credit card. The plan is to use Travelpayouts instead, as the iOS app does, and to remove the Sky Scrapper code then. The iOS findings apply here too: the free data only covers routes people search, so pick popular routes for your airport list (the examples are chosen for that).
+The free Travelpayouts data only covers routes people have searched recently, so pick popular routes for your airport list (the examples are chosen for that). Fares are the cheapest cached round trip per airline, for any travel date.
 
 ### Roadmap
 

@@ -62,7 +62,7 @@ struct NormalizeTests {
         #expect(fare.departureDate == "2026-11-13")              // local calendar date, no time
         #expect(fare.returnDate == "2026-11-16")
         #expect(fare.nights == 3)
-        #expect(fare.homeAirport == .lasVegas)
+        #expect(fare.homeAirport?.code == "LAS")
     }
 
     @Test func readsSeenDateAndCheckPriceLinkFromTheSearchLink() throws {
@@ -71,6 +71,19 @@ struct NormalizeTests {
         #expect(DateDisplay.monthDay(seen) == "Oct 15")
         #expect(fare.checkURL?.host() == "www.aviasales.com")
         #expect(fare.checkURL?.path().hasPrefix("/search/LAS1311LAX16111") == true)
+    }
+
+    @Test func routesAreFiledUnderTheAirportAskedFor() throws {
+        // Asked for JFK, the API answers with the city code NYC.
+        let payload = Data(#"""
+        {"success": true, "currency": "usd", "data": [
+          {"origin":"NYC","destination":"MIA","airline":"AA","price":155,"departure_at":"2027-01-20T10:00:00-05:00","return_at":"2027-01-26T10:00:00-05:00"}
+        ]}
+        """#.utf8)
+        let result = try TravelpayoutsService.normalize(
+            payload, requestedOrigin: "JFK", requestedCurrency: "usd", includeDestination: Airports.isInAmericas)
+        #expect(result.routes.map(\.id) == ["JFK-MIA"])
+        #expect(result.fares.first?.homeAirport?.code == "JFK")
     }
 
     @Test func missingOrOddLinksGiveNoSeenDate() {

@@ -3,7 +3,7 @@
 //  FlightFareTracker
 //
 //  Observable source of truth for the UI. Loads the cheapest round trips from
-//  each home airport (Vegas, St. George, Cedar City) via Travelpayouts, holds
+//  each of the user's home airports via Travelpayouts, holds
 //  the routes/fares plus loading/error
 //  state, saves each fetch on the device (SwiftData) and reads it back as
 //  price history. Previews use sample data and no database.
@@ -63,6 +63,7 @@ final class FaresStore {
     /// Fetch the cheapest round trips from every home airport at once.
     /// Airports that load are shown even if another fails; an airport that
     /// fails keeps its earlier prices and is named in `errorMessage`.
+    /// If the airport list changes while fetching, fetches again.
     func load() async {
         // One fetch at a time: .task, pull-to-refresh, and Retry can all fire,
         // and overlapping requests would race to overwrite each other.
@@ -73,6 +74,19 @@ final class FaresStore {
             hasLoaded = true
         }
 
+        var airports: [HomeAirport]
+        repeat {
+            airports = HomeAirports.load(from: defaults)
+            await fetch(airports)
+        } while airports != HomeAirports.load(from: defaults)
+    }
+
+    private func fetch(_ airports: [HomeAirport]) async {
+        // Airports no longer in the list disappear straight away.
+        let listed = Set(airports.map(\.code))
+        routes.removeAll { !listed.contains($0.origin) }
+        fares.removeAll { !listed.contains($0.homeAirport?.code ?? "") }
+
         // The exchange rate loads alongside the fares; if it fails, the last
         // saved rate (if any) stays in use.
         let rateService = self.rateService
@@ -81,7 +95,7 @@ final class FaresStore {
         let service = self.service
         var outcomes: [HomeAirport: Result<(routes: [Route], fares: [Fare]), Error>] = [:]
         await withTaskGroup(of: (HomeAirport, Result<(routes: [Route], fares: [Fare]), Error>).self) { group in
-            for airport in HomeAirport.allCases {
+            for airport in airports {
                 group.addTask {
                     do {
                         return (airport, .success(try await service.cheapestDeals(from: airport.code)))
@@ -99,7 +113,7 @@ final class FaresStore {
         var freshRoutes: [Route] = []
         var freshFares: [Fare] = []
         var failures: [String] = []
-        for airport in HomeAirport.allCases {
+        for airport in airports {
             switch outcomes[airport] {
             case .success(let result)?:
                 loaded.append(airport)

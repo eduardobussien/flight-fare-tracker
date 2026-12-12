@@ -41,8 +41,6 @@ export interface Airport {
   lat: number | null;
   lng: number | null;
   driveMinutesFromCdc: number | null;
-  skyId: string | null; // Sky Scrapper skyId, resolved once (Phase 1)
-  entityId: string | null; // Sky Scrapper entityId, resolved once (Phase 1)
 }
 
 /** A date window to search within. Dates are ISO (YYYY-MM-DD). */
@@ -89,6 +87,4 @@ export interface AirportRow {
   lat: number | null;
   lng: number | null;
   drive_minutes_from_cdc: number | null;
-  sky_id: string | null;
-  entity_id: string | null;
 }

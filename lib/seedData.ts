@@ -115,13 +115,5 @@ export function seedAirports(
     lat: null,
     lng: null,
     driveMinutesFromCdc: null,
-    skyId: null,
-    entityId: null,
   }));
 }
-
-/**
- * The configured airports as a constant, for the old Sky Scrapper resolver
- * script (`scripts/resolveAirports.ts`), which is due to be removed.
- */
-export const AIRPORTS: Airport[] = seedAirports();

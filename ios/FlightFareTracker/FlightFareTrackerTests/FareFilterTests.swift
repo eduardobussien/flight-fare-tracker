@@ -37,10 +37,10 @@ struct FareFilterTests {
 
     @Test func airportAndOneworld() {
         let vegasBudget = trip("LAS-LAX", "F9", 55)
-        let stGeorgeOneworld = trip("SGU-HOU", "AA", 392)
-        #expect(FareFilter(airport: .stGeorge).matches(stGeorgeOneworld))
-        #expect(!FareFilter(airport: .stGeorge).matches(vegasBudget))
-        #expect(FareFilter(oneworldOnly: true).matches(stGeorgeOneworld))
+        let newYorkOneworld = trip("JFK-HOU", "AA", 392)
+        #expect(FareFilter(airport: HomeAirport(code: "JFK")).matches(newYorkOneworld))
+        #expect(!FareFilter(airport: HomeAirport(code: "JFK")).matches(vegasBudget))
+        #expect(FareFilter(oneworldOnly: true).matches(newYorkOneworld))
         #expect(!FareFilter(oneworldOnly: true).matches(vegasBudget))
     }
 }
@@ -95,8 +95,8 @@ struct TripPresetTests {
     }
 
     @Test func presetsKeepTheAirportAndOneworldChoice() throws {
-        let filter = try preset("Weekend").applied(to: FareFilter(airport: .stGeorge, oneworldOnly: true))
-        #expect(filter.airport == .stGeorge && filter.oneworldOnly)
+        let filter = try preset("Weekend").applied(to: FareFilter(airport: HomeAirport(code: "JFK"), oneworldOnly: true))
+        #expect(filter.airport?.code == "JFK" && filter.oneworldOnly)
     }
 }
 
