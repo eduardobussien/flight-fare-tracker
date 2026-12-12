@@ -17,7 +17,7 @@
  * import it from a Client Component ("use client"). It has no `server-only`
  * guard so the plain-Node fetch scripts can use it too (same as `db.ts`).
  *
- * Not wired into the app yet: `flightProvider.ts` still returns mock data.
+ * Used by `flightProvider.ts` when FLIGHT_PROVIDER_MODE=live.
  */
 import { REQUEST_TIMEOUT_MS } from "./config";
 import { isOneworldFare } from "./oneworld";

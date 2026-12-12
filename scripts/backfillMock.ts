@@ -1,6 +1,6 @@
 /**
  * Backfill synthetic price *history* so the Phase 2 trend chart has something
- * to plot. A single `fetch:mock` run is one point per route; this writes fares
+ * to plot. A single `fetch` run is one point per route; this writes fares
  * stamped once per day across the past N days, each nudged by a gentle
  * deterministic wave so the trend line actually moves.
  *

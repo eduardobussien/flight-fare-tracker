@@ -129,17 +129,22 @@ export function countFares(): number {
 
 // --- Dashboard read models (Phase 2) --------------------------------------
 
-/** The single cheapest fare on a route, or null. `oneworldOnly` applies the toggle. */
+/**
+ * The cheapest fare from a route's most recent fetch, or null. Only the latest
+ * fetch counts: an older, lower price has probably gone by now.
+ */
 export function getCheapestFareForRoute(
   routeId: number,
   opts: { oneworldOnly?: boolean } = {},
 ): Fare | null {
   const db = getDb();
   const sql = `SELECT * FROM fares
-               WHERE route_id = ?${opts.oneworldOnly ? " AND is_oneworld = 1" : ""}
-               ORDER BY price ASC, fetched_at DESC
+               WHERE route_id = ?
+                 AND fetched_at = (SELECT MAX(fetched_at) FROM fares WHERE route_id = ?)
+                 ${opts.oneworldOnly ? "AND is_oneworld = 1" : ""}
+               ORDER BY price ASC
                LIMIT 1`;
-  const row = db.prepare(sql).get(routeId) as FareRow | undefined;
+  const row = db.prepare(sql).get(routeId, routeId) as FareRow | undefined;
   return row ? rowToFare(row) : null;
 }
 

@@ -13,15 +13,18 @@
 import Database from "better-sqlite3";
 import { existsSync, mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
+import { LIVE_MODE } from "./config";
 import { SCHEMA_SQL } from "./schema";
 
 /**
  * Location of the SQLite file. Overridable via env so tests / alt environments
- * can point elsewhere; defaults to `./data/flight-fares.db` under the project
- * root (the process cwd for both `next` and the seed/fetch scripts).
+ * can point elsewhere; defaults to a file in `./data/` under the project root
+ * (the process cwd for both `next` and the seed/fetch scripts). Mock and live
+ * mode use separate files, so made-up fares never mix with real ones.
  */
 export const DB_PATH =
-  process.env.FLIGHT_FARE_DB_PATH ?? resolve(process.cwd(), "data", "flight-fares.db");
+  process.env.FLIGHT_FARE_DB_PATH ??
+  resolve(process.cwd(), "data", LIVE_MODE ? "flight-fares-live.db" : "flight-fares.db");
 
 let _db: Database.Database | null = null;
 

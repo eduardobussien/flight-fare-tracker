@@ -13,7 +13,7 @@ There are **two separate apps in one repo** (a "monorepo"):
 | | iOS app (`ios/`) | Web app (repo root) |
 |---|---|---|
 | Runs on | iPhone / iPhone Simulator | Your browser, served by your own computer |
-| Data | **Real prices** from the Travelpayouts API | **Fake ("mock") prices** for now |
+| Data | **Real prices** from the Travelpayouts API | **Real prices** (live mode) or **fake "mock" prices** |
 | Saves history in | SwiftData (a database on the phone) | SQLite (a database file in `data/`) |
 | Status | Working and polished | Dashboard works; real data not wired yet |
 
@@ -79,7 +79,9 @@ flight-fare-tracker/
 │   ├── schema.ts           The database tables (SQL)
 │   ├── db.ts               Opens the SQLite file, creates tables, converts rows ↔ objects
 │   ├── repository.ts       Every database query lives here (insert fares, get cheapest…)
-│   ├── flightProvider.ts   THE door to flight data. Mock today, real API later
+│   ├── flightProvider.ts   THE door to flight data: mock or real (FLIGHT_PROVIDER_MODE)
+│   ├── travelpayouts.ts    Talks to the Travelpayouts API and cleans up its answer
+│   ├── fetchJob.ts         The fetch loop: one route at a time, keeps going on errors
 │   ├── oneworld.ts         The list of oneworld airlines + "is this fare oneworld?"
 │   ├── seedData.ts         Your airport list (from .env.local) + example defaults
 │   ├── config.ts           Settings read from .env.local (mostly for the old API attempt)
@@ -87,7 +89,7 @@ flight-fare-tracker/
 │
 ├── scripts/                WEB: one-off commands you run with `npm run …`
 │   ├── seed.ts             Fill the DB with routes + airports  (npm run db:seed)
-│   ├── fetchMock.ts        Add one round of mock fares          (npm run fetch:mock)
+│   ├── fetchFares.ts       Get one round of fares (mock or real) (npm run fetch)
 │   ├── backfillMock.ts     Add 14 days of fake history          (npm run backfill:mock)
 │   └── resolveAirports.ts  For the old API. Unused
 │
@@ -151,11 +153,13 @@ flight-fare-tracker/
 
 Key idea: **the screens never talk to the internet or database directly.** They only read from `FaresStore`, and `FaresStore` is the only thing that talks to `TravelpayoutsService` and SwiftData. That separation makes the code testable and easy to change.
 
-### Web app (mock data today)
+### Web app
 
 ```
  npm run db:seed        ──▶  seedData.ts ──▶ repository ──▶ SQLite (routes, airports)
- npm run fetch:mock     ──▶  flightProvider.searchFares()  (mock prices)
+ npm run fetch          ──▶  fetchJob ──▶ flightProvider.searchFares()
+                                   │   mock: made-up prices
+                                   │   live: travelpayouts.ts ──▶ api.travelpayouts.com
                                    │
                                    ▼
                              repository.insertFares() ──▶ SQLite (fares table)

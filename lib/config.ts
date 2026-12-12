@@ -6,10 +6,9 @@
  * (the RapidAPI key) live only in `.env.local` and are read server-side only -
  * this module must never be imported from a Client Component.
  *
- * Search defaults reflect the owner's setup: round trips priced in EUR (the
- * Spanish card is where the money lives) on the Spanish market, which tends to
- * surface Iberia / oneworld fares. USD is only ever an *approximate* secondary
- * display (see `EUR_USD_RATE`) - we never spend a second API call on it.
+ * Fares are priced in USD by default (FLIGHT_CURRENCY to change it). The
+ * market/locale/cabin settings and EUR_USD_RATE below belong to the old Sky
+ * Scrapper attempt and are unused; they go when that code is removed.
  */
 
 /** Parse a numeric env var, falling back when unset or not a finite number. */
@@ -19,6 +18,11 @@ function numFromEnv(name: string, fallback: number): number {
   const n = Number(raw);
   return Number.isFinite(n) ? n : fallback;
 }
+
+// --- Provider mode -----------------------------------------------------------
+
+/** True when FLIGHT_PROVIDER_MODE is "live" (real fares). Anything else is mock. */
+export const LIVE_MODE = (process.env.FLIGHT_PROVIDER_MODE ?? "").trim().toLowerCase() === "live";
 
 // --- Sky Scrapper (RapidAPI) endpoint + auth --------------------------------
 
@@ -38,8 +42,8 @@ export function hasApiKey(): boolean {
 
 // --- Search defaults (all overridable via env) ------------------------------
 
-/** Canonical pricing currency. The owner's real spend is in EUR. */
-export const DEFAULT_CURRENCY = process.env.FLIGHT_CURRENCY ?? "EUR";
+/** Currency for fares, e.g. "USD" or "EUR". Pick one and stay with it: saved prices aren't converted. */
+export const DEFAULT_CURRENCY = (process.env.FLIGHT_CURRENCY || "USD").toUpperCase();
 
 /** Market locale for pricing/availability (Spanish market by default). */
 export const MARKET = process.env.FLIGHT_MARKET ?? "es-ES";

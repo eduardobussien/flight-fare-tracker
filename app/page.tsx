@@ -96,7 +96,7 @@ export default function Home() {
         <p className="mt-2 text-sm text-black/60 dark:text-white/60">
           Round-trip fares for your airport list · reading from local SQLite ·{" "}
           <span className="rounded bg-amber-100 px-1.5 py-0.5 font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
-            {isMockMode() ? "MOCK data (Phase 0)" : "LIVE data"}
+            {isMockMode() ? "MOCK data" : "Real prices (recently seen)"}
           </span>
         </p>
       </header>
@@ -147,8 +147,8 @@ export default function Home() {
       )}
 
       <p className="mt-8 text-xs text-black/50 dark:text-white/50">
-        Seed routes with <code className="font-mono">npm run db:seed</code>, write
-        mock fares with <code className="font-mono">npm run fetch:mock</code>.
+        Set up routes with <code className="font-mono">npm run db:seed</code>,
+        get fares with <code className="font-mono">npm run fetch</code>.
         Health check at{" "}
         <a className="underline" href="/api/health">
           /api/health
@@ -327,7 +327,7 @@ function EmptyState() {
       <p className="font-medium">No fares yet.</p>
       <p className="mt-1 text-sm text-black/60 dark:text-white/60">
         Run <code className="font-mono">npm run db:seed</code> to seed routes and
-        airports, then <code className="font-mono">npm run fetch:mock</code> to
+        airports, then <code className="font-mono">npm run fetch</code> to
         populate fares.
       </p>
     </div>

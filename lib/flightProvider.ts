@@ -3,20 +3,16 @@
  *
  * ALL provider access goes through this one module (bible §4/§12). It exposes
  * app-shaped functions that return normalized `Fare[]`; the rest of the app
- * never sees raw API JSON. When the real provider (Travelpayouts) is
- * wired up in Phase 1, only this file changes - swap `MOCK_MODE` off and fill in
- * `searchFaresLive`. The signatures stay identical.
+ * never sees raw API JSON.
  *
- * PHASE 0: returns deterministic MOCK data. No network calls, no API key used.
+ * Two modes, chosen by FLIGHT_PROVIDER_MODE in `.env.local`:
+ *   - mock (default): made-up, repeatable fares. No network, no token.
+ *   - live: real cached prices from Travelpayouts (see `travelpayouts.ts`).
  */
+import { DEFAULT_CURRENCY, LIVE_MODE } from "./config";
 import { isOneworldFare } from "./oneworld";
+import { fetchCheapestRoundTrips, type FetchOptions } from "./travelpayouts";
 import type { DateRange, FareInput, Route } from "./types";
-
-/**
- * Phase 0 is mock-only. Flip this (and implement `searchFaresLive`) in Phase 1.
- * Reads an env flag so the switch-over is a config change, not a code edit.
- */
-const MOCK_MODE = process.env.FLIGHT_PROVIDER_MODE !== "live";
 
 /**
  * A small, realistic-ish pool of carriers per region so mock fares look
@@ -102,30 +98,45 @@ function searchFaresMock(route: Route, dateRange: DateRange): FareInput[] {
 }
 
 /**
- * PHASE 1 placeholder. The real Travelpayouts call goes here, reading
- * `process.env.TRAVELPAYOUTS_TOKEN` (server-side only) and normalizing the response
- * into `FareInput[]` before returning. Left unimplemented on purpose in Phase 0.
+ * Real fares for one route: the cheapest cached round trip per airline, for
+ * any dates. The free data only holds trips people searched recently, so
+ * asking for exact dates would usually find nothing. One API request.
  */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-async function searchFaresLive(_route: Route, _dateRange: DateRange): Promise<FareInput[]> {
-  throw new Error(
-    "Live flight provider not implemented yet (Phase 1). Set FLIGHT_PROVIDER_MODE=live only after implementing searchFaresLive.",
+export async function searchFaresLive(
+  route: Route,
+  options: FetchOptions = {}, // swappable in tests
+): Promise<FareInput[]> {
+  const deals = await fetchCheapestRoundTrips(
+    { origin: route.origin, destination: route.destination, currency: DEFAULT_CURRENCY },
+    options,
   );
+  // Match fares to the route we asked about, not the deal's own codes: the API
+  // answers with city codes (LON) even when asked for an airport (LHR).
+  return deals.map((deal) => ({
+    routeId: route.id,
+    price: deal.price,
+    currency: deal.currency,
+    marketingCarrier: deal.marketingCarrier,
+    operatingCarrier: deal.operatingCarrier,
+    isOneworld: deal.isOneworld,
+    departureDate: deal.departureDate,
+    returnDate: deal.returnDate,
+    fetchedAt: deal.fetchedAt,
+  }));
 }
 
 /**
  * Public boundary: search fares for a route within a date range and get back
- * normalized `FareInput[]`. Async so the live implementation is a drop-in.
+ * normalized `FareInput[]`. Live mode ignores the dates (see above).
  */
 export async function searchFares(
   route: Route,
   dateRange: DateRange,
 ): Promise<FareInput[]> {
-  if (MOCK_MODE) return searchFaresMock(route, dateRange);
-  return searchFaresLive(route, dateRange);
+  return LIVE_MODE ? searchFaresLive(route) : searchFaresMock(route, dateRange);
 }
 
 /** Whether the provider is currently returning mock data. */
 export function isMockMode(): boolean {
-  return MOCK_MODE;
+  return !LIVE_MODE;
 }

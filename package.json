@@ -10,9 +10,9 @@
     "typecheck": "next typegen && tsc --noEmit",
     "db:seed": "node --env-file-if-exists=.env.local --import tsx scripts/seed.ts",
     "resolve:airports": "node --env-file-if-exists=.env.local --import tsx scripts/resolveAirports.ts",
-    "fetch:mock": "node --env-file-if-exists=.env.local --import tsx scripts/fetchMock.ts",
+    "fetch": "node --env-file-if-exists=.env.local --import tsx scripts/fetchFares.ts",
     "backfill:mock": "node --env-file-if-exists=.env.local --import tsx scripts/backfillMock.ts",
-    "test": "node --import tsx --test tests/oneworld.test.ts tests/flightProvider.test.ts tests/travelpayouts.test.ts tests/seedData.test.ts"
+    "test": "node --import tsx --test tests/oneworld.test.ts tests/flightProvider.test.ts tests/travelpayouts.test.ts tests/seedData.test.ts tests/fetchJob.test.ts tests/repository.test.ts"
   },
   "dependencies": {
     "better-sqlite3": "^13.0.3",

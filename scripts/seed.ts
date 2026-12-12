@@ -10,7 +10,7 @@
  * history is kept and comes back if you add them again.
  *
  * Idempotent - safe to run repeatedly. Does NOT insert fares (use
- * `npm run fetch:mock` for that).
+ * `npm run fetch` for that).
  */
 import { configuredDestinations, configuredOrigins, seedAirports, seedRoutePairs } from "../lib/seedData";
 import { getRoutes, upsertAirport, upsertRoute } from "../lib/repository";

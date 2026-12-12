@@ -9,8 +9,8 @@ The repo holds **two apps**:
 | | **iOS app** (`ios/`) | **Web app** (repo root) |
 |---|---|---|
 | What it shows | Cheapest **round trips** from **Las Vegas, St. George and Cedar City** to the US and the rest of the Americas | Round trips for **your own airport list** (examples: Las Vegas, New York, Los Angeles → Miami, Chicago, Seattle, Cancún, London) |
-| Data | **Live**, from the Travelpayouts Flight Data API | **Mock** data for now (real fetch is the next step) |
-| Price history | Saved on the phone (SwiftData), one snapshot per day | Saved in SQLite; mock history via a backfill script |
+| Data | **Live**, from the Travelpayouts Flight Data API | **Live** from Travelpayouts, or **mock** data (no token needed) |
+| Price history | Saved on the phone (SwiftData), one snapshot per day | Saved in SQLite, one snapshot per `npm run fetch` |
 | Stack | SwiftUI, Swift Charts, SwiftData (iOS 18) | Next.js 16, TypeScript, SQLite, Tailwind, Recharts |
 
 New here? Read [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) for a beginner-friendly tour, and [docs/NEXT_STEPS.md](docs/NEXT_STEPS.md) for where work left off.
@@ -39,7 +39,7 @@ nvm install        # reads .nvmrc → Node 22
 nvm use
 npm ci             # install exact dependency versions from package-lock.json
 cp .env.example .env.local   # then open .env.local and paste your token
-npm run db:seed && npm run fetch:mock && npm run backfill:mock
+npm run db:seed && npm run fetch && npm run backfill:mock
 npm run dev        # http://localhost:3000
 ```
 
@@ -150,7 +150,7 @@ ios/
 
 ## Web app
 
-> **Status:** Phases 0 and 2 are done on **mock** data: SQLite storage, a dashboard with a cheapest-now card, per-route cheapest fares with oneworld badges, a fare calendar and a price-trend chart. Fetching real fares (Phase 1) is next.
+> **Status:** Phases 0–2 are done: SQLite storage, real fares from Travelpayouts (or mock data), and a dashboard with a cheapest-now card, per-route cheapest fares with oneworld badges, a fare calendar and a price-trend chart. Next: a oneworld toggle (Phase 3) and scheduled fetching (Phase 4).
 
 ### Setup
 
@@ -176,10 +176,20 @@ Then:
 
 ```bash
 npm run db:seed        # create a route for every origin x destination in your airport list
-npm run fetch:mock     # write one set of mock fares for every route
+npm run fetch          # get one set of fares for every route (mock unless FLIGHT_PROVIDER_MODE=live)
 npm run backfill:mock  # optional: add 14 days of mock history so the trend chart has data
 npm run dev            # http://localhost:3000  (JSON summary at /api/health)
 ```
+
+**Real prices:** put your Travelpayouts token in `.env.local` and set `FLIGHT_PROVIDER_MODE=live`, then:
+
+```bash
+npm run db:seed   # live mode has its own database (data/flight-fares-live.db), so seed it once
+npm run fetch     # one request per route, at most FLIGHT_MAX_CALLS_PER_RUN (20)
+npm run dev
+```
+
+Prices are *cached*: what people recently found, for any travel date, not a live quote. Each `npm run fetch` adds one snapshot, so run it on different days to build the price trend. (`backfill:mock` refuses to run in live mode.)
 
 Quality checks (the same ones CI runs):
 
@@ -197,13 +207,15 @@ app/
 lib/
   db.ts, schema.ts         SQLite connection and the canonical schema
   repository.ts            All SQL queries
-  flightProvider.ts        Provider boundary; returns normalized fares (mock today)
+  flightProvider.ts        Provider boundary: mock fares, or real ones via travelpayouts.ts
+  travelpayouts.ts         Travelpayouts API client (fetch + clean up the response)
+  fetchJob.ts              The fetch loop: per-route errors, request limit
   oneworld.ts              oneworld member airlines
   seedData.ts              Your airport list (FLIGHT_ORIGINS / FLIGHT_DESTINATIONS) + example defaults
   types.ts                 Shared app shapes
   config.ts, skyscanner.ts Earlier Sky Scrapper (RapidAPI) attempt, unused (see below)
-scripts/                   seed, fetchMock, backfillMock, resolveAirports
-tests/                     Unit tests (node:test) for oneworld logic and the mock provider
+scripts/                   seed, fetchFares, backfillMock, resolveAirports
+tests/                     Unit tests (node:test): oneworld, providers, Travelpayouts, airport list, fetch job, queries
 ```
 
 ### Note on the real-data step
@@ -213,7 +225,7 @@ A first attempt targeted Sky Scrapper on RapidAPI (`lib/config.ts`, `lib/skyscan
 ### Roadmap
 
 - **Phase 0, Setup** ✅ Next.js + TypeScript, SQLite schema, mock provider.
-- **Phase 1, Real fetch:** Travelpayouts provider in `lib/flightProvider.ts`, persist real fares.
+- **Phase 1, Real fetch** ✅ Travelpayouts provider (`FLIGHT_PROVIDER_MODE=live`), real fares saved to SQLite.
 - **Phase 2, Dashboard** ✅ cheapest-now card, fare calendar, price-trend chart.
 - **Phase 3, oneworld:** oneworld toggle across the dashboard (badges already exist).
 - **Phase 4, Automate:** scheduled fetch so history builds up on its own.
