@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/eduardobussien/flight-fare-tracker/actions/workflows/ci.yml/badge.svg)](https://github.com/eduardobussien/flight-fare-tracker/actions/workflows/ci.yml)
 
-A personal tool (and portfolio piece) for finding cheap flights and watching how prices move over time. It flags **oneworld** fares, because the owner earns oneworld points with Iberia, so you can see where points are possible even when the cheapest fare is a budget airline.
+Find cheap round-trip flights and watch how prices move over time. It also flags **oneworld** fares, so if you collect points with an airline in that alliance, you can see where they're possible even when the cheapest fare is a budget airline.
 
 The repo holds **two apps**:
 

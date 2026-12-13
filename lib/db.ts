@@ -93,6 +93,5 @@ export function rowToAirport(r: AirportRow): Airport {
     name: r.name,
     lat: r.lat,
     lng: r.lng,
-    driveMinutesFromCdc: r.drive_minutes_from_cdc,
   };
 }

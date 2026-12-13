@@ -102,7 +102,7 @@ export function seedRoutePairs(
 
 /**
  * Airport rows for every configured airport (origins first), with a friendly
- * name when we know one. Coordinates and drive times are left empty.
+ * name when we know one. Coordinates are left empty.
  */
 export function seedAirports(
   origins: readonly string[] = configuredOrigins(),
@@ -114,6 +114,5 @@ export function seedAirports(
     name: AIRPORT_NAMES[code] ?? null,
     lat: null,
     lng: null,
-    driveMinutesFromCdc: null,
   }));
 }

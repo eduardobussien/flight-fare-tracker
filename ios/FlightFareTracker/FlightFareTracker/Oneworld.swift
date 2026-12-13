@@ -3,8 +3,8 @@
 //  FlightFareTracker
 //
 //  oneworld alliance membership, mirrored from the web app's lib/oneworld.ts.
-//  The owner earns oneworld points (Iberia), so fares are flagged at ingest by
-//  matching their carrier codes against this one maintained list.
+//  Fares are flagged at ingest by matching their carrier codes against this one
+//  maintained list, for travellers who collect oneworld points.
 //
 
 import Foundation

@@ -1,9 +1,8 @@
 /**
  * Canonical SQLite schema for the Flight Fare Tracker.
  *
- * This is the single source of truth for the database shape. It mirrors the
- * data model in the project bible exactly. It is applied on startup by
- * `lib/db.ts` (idempotent - `CREATE TABLE IF NOT EXISTS`), so a fresh checkout
+ * This is the single source of truth for the database shape. It is applied on
+ * startup by `lib/db.ts` (idempotent - `CREATE TABLE IF NOT EXISTS`), so a fresh checkout
  * gets a working database with no separate migration step.
  *
  * Kept deliberately vendor-neutral (plain SQL, no SQLite-only column tricks)
@@ -14,7 +13,7 @@ export const SCHEMA_SQL = /* sql */ `
 CREATE TABLE IF NOT EXISTS routes (
   id          INTEGER PRIMARY KEY,
   origin      TEXT    NOT NULL,          -- e.g. 'LAS'
-  destination TEXT    NOT NULL,          -- e.g. 'LPA'
+  destination TEXT    NOT NULL,          -- e.g. 'MIA'
   active      INTEGER NOT NULL DEFAULT 1, -- 0/1
   UNIQUE (origin, destination)
 );
@@ -32,13 +31,12 @@ CREATE TABLE IF NOT EXISTS fares (
   fetched_at        TEXT    NOT NULL            -- ISO timestamp of the fetch
 );
 
--- Optional, for the drive-time "true cost" stretch feature.
+-- Airport names (and, optionally, coordinates).
 CREATE TABLE IF NOT EXISTS airports (
   code                    TEXT PRIMARY KEY, -- 'LAS'
   name                    TEXT,
   lat                     REAL,
-  lng                     REAL,
-  drive_minutes_from_cdc  INTEGER
+  lng                     REAL
 );
 
 -- Indexes to keep the dashboard's read patterns fast as history grows.

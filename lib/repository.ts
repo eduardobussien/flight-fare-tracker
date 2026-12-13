@@ -189,19 +189,17 @@ export function getPriceHistoryForRoute(
 export function upsertAirport(a: Airport): void {
   const db = getDb();
   db.prepare(
-    `INSERT INTO airports (code, name, lat, lng, drive_minutes_from_cdc)
-     VALUES (@code, @name, @lat, @lng, @drive_minutes_from_cdc)
+    `INSERT INTO airports (code, name, lat, lng)
+     VALUES (@code, @name, @lat, @lng)
      ON CONFLICT(code) DO UPDATE SET
        name = excluded.name,
        lat = excluded.lat,
-       lng = excluded.lng,
-       drive_minutes_from_cdc = excluded.drive_minutes_from_cdc`,
+       lng = excluded.lng`,
   ).run({
     code: a.code,
     name: a.name,
     lat: a.lat,
     lng: a.lng,
-    drive_minutes_from_cdc: a.driveMinutesFromCdc,
   });
 }
 

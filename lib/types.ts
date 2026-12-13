@@ -2,7 +2,7 @@
  * The app's own normalized shapes.
  *
  * Everything past the provider boundary speaks in these types - the rest of the
- * app never sees raw API JSON (see the constraint in the project bible). Row
+ * app never sees raw API JSON. Row
  * types mirror the SQLite columns; the `*Input` types are what we insert.
  */
 
@@ -10,7 +10,7 @@
 export interface Route {
   id: number;
   origin: string; // IATA code, e.g. 'LAS'
-  destination: string; // IATA code, e.g. 'LPA'
+  destination: string; // IATA code, e.g. 'MIA'
   active: boolean;
 }
 
@@ -34,13 +34,12 @@ export interface Fare {
 /** A fare as produced by the provider, before it's assigned a DB id. */
 export type FareInput = Omit<Fare, "id">;
 
-/** Airport metadata for the drive-time stretch feature. */
+/** Airport metadata. */
 export interface Airport {
   code: string; // 'LAS'
   name: string | null;
   lat: number | null;
   lng: number | null;
-  driveMinutesFromCdc: number | null;
 }
 
 /** A date window to search within. Dates are ISO (YYYY-MM-DD). */
@@ -86,5 +85,4 @@ export interface AirportRow {
   name: string | null;
   lat: number | null;
   lng: number | null;
-  drive_minutes_from_cdc: number | null;
 }

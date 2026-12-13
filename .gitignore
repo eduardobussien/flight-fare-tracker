@@ -7,7 +7,7 @@ AGENTS.md
 
 # --- All Markdown except README.md ---
 # Keeps the project README tracked; ignores every other *.md (in any folder),
-# including the bible and regenerated agent docs.
+# including private design notes and regenerated agent docs.
 *.md
 !README.md
 # ...except the project docs in docs/ (HOW_IT_WORKS, NEXT_STEPS), which are meant to be shared.

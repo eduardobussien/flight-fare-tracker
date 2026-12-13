@@ -6,7 +6,7 @@ A beginner-friendly tour of this repo: what it does, what it's built with, where
 
 ## 1. What the app does
 
-Flight Fare Tracker finds **cheap round-trip flights** and **remembers prices over time**, so you can see whether a fare is going up or down. It pays special attention to **oneworld** airlines (American, Iberia, British Airways, Alaska…), because flying them earns Iberia points.
+Flight Fare Tracker finds **cheap round-trip flights** and **remembers prices over time**, so you can see whether a fare is going up or down. It pays special attention to **oneworld** airlines (American, Iberia, British Airways, Alaska…), useful if you collect points with one of those airlines.
 
 There are **two separate apps in one repo** (a "monorepo"):
 

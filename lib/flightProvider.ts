@@ -1,7 +1,7 @@
 /**
  * The flight-provider boundary.
  *
- * ALL provider access goes through this one module (bible §4/§12). It exposes
+ * ALL provider access goes through this one module. It exposes
  * app-shaped functions that return normalized `Fare[]`; the rest of the app
  * never sees raw API JSON.
  *

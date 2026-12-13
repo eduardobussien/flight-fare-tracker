@@ -1,15 +1,14 @@
 /**
  * oneworld alliance membership.
  *
- * The owner earns oneworld points (Iberia frequent flyer), so every fare is
- * flagged `is_oneworld` at ingest time by matching its carrier against this
- * list. Keeping the list here - one maintained place - means adding/removing a
+ * Every fare is flagged `is_oneworld` at ingest time by matching its carrier
+ * against this list, for travellers who collect points with a oneworld airline.
+ * Keeping the list here - one maintained place - means adding/removing a
  * carrier never touches ingest or dashboard code.
  *
- * Note (from the bible): the API tells us *which* airline flies a segment, not
- * how many points it earns - earning depends on fare/booking class, which lives
- * in Iberia's award charts, not the fare response. So this reliably answers
- * "is it oneworld?" only; any Avios figure is a separate, rough estimate.
+ * Note: the API tells us *which* airline flies a fare, not how many points it
+ * earns - that depends on the fare/booking class and each airline's own award
+ * rules. So this answers "is it oneworld?" only.
  */
 
 /** oneworld member carriers by IATA airline code. */
@@ -46,9 +45,9 @@ export function isOneworldCarrier(code: string | null | undefined): boolean {
 
 /**
  * Is a fare "oneworld" given its marketing and/or operating carrier?
- * A fare counts as oneworld if *either* carrier is a member - the owner can
- * credit the flight to Iberia whichever way it's ticketed. Callers decide
- * which fields to pass; either may be null.
+ * A fare counts as oneworld if *either* carrier is a member, since it can
+ * usually earn points whichever way it's ticketed. Callers decide which
+ * fields to pass; either may be null.
  */
 export function isOneworldFare(
   marketingCarrier: string | null | undefined,

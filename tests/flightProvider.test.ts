@@ -9,7 +9,7 @@ import { searchFares, isMockMode } from "../lib/flightProvider";
 import { isOneworldFare } from "../lib/oneworld";
 import type { Route, DateRange } from "../lib/types";
 
-const route: Route = { id: 1, origin: "LAS", destination: "LPA", active: true };
+const route: Route = { id: 1, origin: "LAS", destination: "MIA", active: true };
 const range: DateRange = { departureDate: "2026-11-01", returnDate: "2026-11-11" };
 
 test("the provider is in mock mode by default (no API key needed)", () => {
